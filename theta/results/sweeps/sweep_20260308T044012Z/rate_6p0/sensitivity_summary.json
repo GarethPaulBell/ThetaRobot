@@ -1,0 +1,1821 @@
+{
+  "saved_at_utc": "2026-03-08T04:47:39.396710+00:00",
+  "run_count": 5,
+  "baseline_family": "cartesian_multi_arm",
+  "base_winner_family": "gantry_multi_head",
+  "base_regime_label": "infeasible_regime_ranking",
+  "winner_changed_scenarios": [],
+  "scenario_count": 27,
+  "scenarios": [
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52563.678822,
+      "score_margin_vs_nominal_baseline_mean": 127012.267894,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -253310.323588,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52821.376252,
+          "score_margin_vs_nominal_baseline": 129362.661252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271229.755054,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49457.765258,
+          "score_margin_vs_nominal_baseline": 118444.089786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249164.53529,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63526.359565,
+          "score_margin_vs_nominal_baseline": 134571.72395
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278200.069862,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54155.583999,
+          "score_margin_vs_nominal_baseline": 128927.200678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285753.254837,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42857.309038,
+          "score_margin_vs_nominal_baseline": 123755.663803
+        }
+      ],
+      "name": "base",
+      "description": "Current scoring and cost coefficients"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 37273.763957,
+      "score_margin_vs_nominal_baseline_mean": 99812.263894,
+      "winner_target_attainment_fraction_mean": 1.302222,
+      "regime_label": "near_target_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -19310.323588,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 1.4,
+          "winner_shortfall_fraction": 0.0,
+          "score_margin_vs_best_baseline": 33681.341407,
+          "score_margin_vs_nominal_baseline": 93362.661252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -25229.755054,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 1.266667,
+          "winner_shortfall_fraction": 0.0,
+          "score_margin_vs_best_baseline": 36264.336705,
+          "score_margin_vs_nominal_baseline": 94444.089786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -15164.53529,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 1.4,
+          "winner_shortfall_fraction": 0.0,
+          "score_margin_vs_best_baseline": 49022.828238,
+          "score_margin_vs_nominal_baseline": 98571.72395
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -30200.089862,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 1.244445,
+          "winner_shortfall_fraction": 0.0,
+          "score_margin_vs_best_baseline": 38542.984395,
+          "score_margin_vs_nominal_baseline": 106927.180678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -33753.254837,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 1.2,
+          "winner_shortfall_fraction": 0.0,
+          "score_margin_vs_best_baseline": 28857.329038,
+          "score_margin_vs_nominal_baseline": 105755.663803
+        }
+      ],
+      "name": "throughput_target_x025",
+      "description": "Set throughput target to 25% of base target"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52563.678822,
+      "score_margin_vs_nominal_baseline_mean": 127012.267894,
+      "winner_target_attainment_fraction_mean": 0.651111,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -73310.323588,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.7,
+          "winner_shortfall_fraction": 0.3,
+          "score_margin_vs_best_baseline": 52821.376252,
+          "score_margin_vs_nominal_baseline": 129362.661252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -91229.755054,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.633333,
+          "winner_shortfall_fraction": 0.366667,
+          "score_margin_vs_best_baseline": 49457.765258,
+          "score_margin_vs_nominal_baseline": 118444.089786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -69164.53529,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.7,
+          "winner_shortfall_fraction": 0.3,
+          "score_margin_vs_best_baseline": 63526.359565,
+          "score_margin_vs_nominal_baseline": 134571.72395
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -98200.069862,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.622222,
+          "winner_shortfall_fraction": 0.377778,
+          "score_margin_vs_best_baseline": 54155.583999,
+          "score_margin_vs_nominal_baseline": 128927.200678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -105753.254837,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.6,
+          "winner_shortfall_fraction": 0.4,
+          "score_margin_vs_best_baseline": 42857.309038,
+          "score_margin_vs_nominal_baseline": 123755.663803
+        }
+      ],
+      "name": "throughput_target_x050",
+      "description": "Set throughput target to 50% of base target"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52563.678822,
+      "score_margin_vs_nominal_baseline_mean": 127012.267894,
+      "winner_target_attainment_fraction_mean": 0.434074,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -163310.323588,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.466667,
+          "winner_shortfall_fraction": 0.533333,
+          "score_margin_vs_best_baseline": 52821.376252,
+          "score_margin_vs_nominal_baseline": 129362.661252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -181229.755054,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.422222,
+          "winner_shortfall_fraction": 0.577778,
+          "score_margin_vs_best_baseline": 49457.765258,
+          "score_margin_vs_nominal_baseline": 118444.089786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -159164.53529,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.466667,
+          "winner_shortfall_fraction": 0.533333,
+          "score_margin_vs_best_baseline": 63526.359565,
+          "score_margin_vs_nominal_baseline": 134571.72395
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -188200.069862,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.414815,
+          "winner_shortfall_fraction": 0.585185,
+          "score_margin_vs_best_baseline": 54155.583999,
+          "score_margin_vs_nominal_baseline": 128927.200678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -195753.254837,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.4,
+          "winner_shortfall_fraction": 0.6,
+          "score_margin_vs_best_baseline": 42857.309038,
+          "score_margin_vs_nominal_baseline": 123755.663803
+        }
+      ],
+      "name": "throughput_target_x075",
+      "description": "Set throughput target to 75% of base target"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 43879.241191,
+      "score_margin_vs_nominal_baseline_mean": 104122.358894,
+      "winner_target_attainment_fraction_mean": 0.969926,
+      "regime_label": "near_target_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -10910.323588,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 1.042753,
+          "winner_shortfall_fraction": 0.0,
+          "score_margin_vs_best_baseline": 40513.276252,
+          "score_margin_vs_nominal_baseline": 103054.561252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -20021.655054,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.943443,
+          "winner_shortfall_fraction": 0.056557,
+          "score_margin_vs_best_baseline": 43764.336705,
+          "score_margin_vs_nominal_baseline": 99777.434786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -6764.53529,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 1.042753,
+          "winner_shortfall_fraction": 0.0,
+          "score_margin_vs_best_baseline": 53551.604565,
+          "score_margin_vs_nominal_baseline": 109430.27895
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -25825.314862,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.926892,
+          "winner_shortfall_fraction": 0.073108,
+          "score_margin_vs_best_baseline": 46876.334395,
+          "score_margin_vs_nominal_baseline": 106760.510678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -31045.154837,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.893788,
+          "winner_shortfall_fraction": 0.106212,
+          "score_margin_vs_best_baseline": 34690.654038,
+          "score_margin_vs_nominal_baseline": 101589.008803
+        }
+      ],
+      "derived_target_fruit_per_s": 2.0139,
+      "name": "observed_contested_regime",
+      "description": "Reweight scoring around an empirically contested throughput band"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 54140.121798,
+      "score_margin_vs_nominal_baseline_mean": 130352.760358,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -258055.722148,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 54078.076732,
+          "score_margin_vs_nominal_baseline": 132512.570532
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -275916.243694,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 51054.495578,
+          "score_margin_vs_nominal_baseline": 121862.986266
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -253798.09049,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 65312.254045,
+          "score_margin_vs_nominal_baseline": 138086.41763
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -283077.291542,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 55872.631599,
+          "score_margin_vs_nominal_baseline": 132369.616678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -290669.296757,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 44383.151038,
+          "score_margin_vs_nominal_baseline": 126932.210683
+        }
+      ],
+      "name": "complexity_weight_up",
+      "description": "Increase complexity_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 50981.667855,
+      "score_margin_vs_nominal_baseline_mean": 123671.77543,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -248564.925028,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 51564.675772,
+          "score_margin_vs_nominal_baseline": 126212.751972
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -266543.266414,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 47833.194981,
+          "score_margin_vs_nominal_baseline": 115025.193306
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -244530.98009,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 61740.465085,
+          "score_margin_vs_nominal_baseline": 131057.03027
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -273322.848182,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 52438.536399,
+          "score_margin_vs_nominal_baseline": 125484.784678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -280837.212917,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 41331.467038,
+          "score_margin_vs_nominal_baseline": 120579.116923
+        }
+      ],
+      "name": "complexity_weight_down",
+      "description": "Decrease complexity_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52458.434751,
+      "score_margin_vs_nominal_baseline_mean": 126702.925654,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -254234.895388,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52589.547052,
+          "score_margin_vs_nominal_baseline": 128833.232652
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271841.632654,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49477.850301,
+          "score_margin_vs_nominal_baseline": 118214.978586
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249824.52329,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63669.848365,
+          "score_margin_vs_nominal_baseline": 134317.41275
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278871.437462,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 53885.213199,
+          "score_margin_vs_nominal_baseline": 128684.855878
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -286419.767837,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42669.714838,
+          "score_margin_vs_nominal_baseline": 123464.148403
+        }
+      ],
+      "name": "conflict_weight_up",
+      "description": "Increase conflict_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52638.908022,
+      "score_margin_vs_nominal_baseline_mean": 127321.610134,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -252385.751788,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 53053.205452,
+          "score_margin_vs_nominal_baseline": 129892.089852
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -270617.877454,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49287.605858,
+          "score_margin_vs_nominal_baseline": 118673.200986
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -248504.54729,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63382.870765,
+          "score_margin_vs_nominal_baseline": 134826.03515
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -277528.702262,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54425.954799,
+          "score_margin_vs_nominal_baseline": 129169.545478
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285086.741837,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 43044.903238,
+          "score_margin_vs_nominal_baseline": 124047.179203
+        }
+      ],
+      "name": "conflict_weight_down",
+      "description": "Decrease conflict_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 54262.847982,
+      "score_margin_vs_nominal_baseline_mean": 133291.699714,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -261737.180188,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 54802.786252,
+          "score_margin_vs_nominal_baseline": 135773.505252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -280262.238154,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 50489.270558,
+          "score_margin_vs_nominal_baseline": 124780.399686
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -258025.41689,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 65050.292965,
+          "score_margin_vs_nominal_baseline": 141171.72215
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -287754.891662,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 55715.260599,
+          "score_margin_vs_nominal_baseline": 135292.283578
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -295416.005537,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 45256.629538,
+          "score_margin_vs_nominal_baseline": 129440.587903
+        }
+      ],
+      "name": "waiting_time_weight_up",
+      "description": "Increase waiting_time_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 50862.181191,
+      "score_margin_vs_nominal_baseline_mean": 120732.836074,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -244883.466988,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 50839.966252,
+          "score_margin_vs_nominal_baseline": 122951.817252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -262197.271954,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 48414.617601,
+          "score_margin_vs_nominal_baseline": 112107.779886
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -240303.65369,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 62002.426165,
+          "score_margin_vs_nominal_baseline": 127971.72575
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -268645.248062,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 52595.907399,
+          "score_margin_vs_nominal_baseline": 122562.117778
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -276090.504137,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 40457.988538,
+          "score_margin_vs_nominal_baseline": 118070.739703
+        }
+      ],
+      "name": "waiting_time_weight_down",
+      "description": "Decrease waiting_time_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 54436.182822,
+      "score_margin_vs_nominal_baseline_mean": 129456.307894,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -254676.523588,
+          "winner_capex": 33667.611988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 54312.856252,
+          "score_margin_vs_nominal_baseline": 131806.701252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -272595.955054,
+          "winner_capex": 30539.872754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 51901.805258,
+          "score_margin_vs_nominal_baseline": 120888.129786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -250530.73529,
+          "winner_capex": 29455.03289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 65970.399565,
+          "score_margin_vs_nominal_baseline": 137015.76395
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -279566.269862,
+          "winner_capex": 30343.978062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 56599.623999,
+          "score_margin_vs_nominal_baseline": 131371.240678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -287119.454837,
+          "winner_capex": 30520.611137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 43396.229038,
+          "score_margin_vs_nominal_baseline": 126199.703803
+        }
+      ],
+      "name": "linear_axis_cost_up",
+      "description": "Increase linear_axis cost by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 50533.480911,
+      "score_margin_vs_nominal_baseline_mean": 124568.227894,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -251944.123588,
+          "winner_capex": 30935.211988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 51329.896252,
+          "score_margin_vs_nominal_baseline": 126918.621252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -269863.555054,
+          "winner_capex": 27807.472754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 46225.255701,
+          "score_margin_vs_nominal_baseline": 116000.049786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -247798.33529,
+          "winner_capex": 26722.63289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 61082.319565,
+          "score_margin_vs_nominal_baseline": 132127.68395
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -276833.869862,
+          "winner_capex": 27611.578062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 51711.543999,
+          "score_margin_vs_nominal_baseline": 126483.160678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -284387.054837,
+          "winner_capex": 27788.211137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42318.389038,
+          "score_margin_vs_nominal_baseline": 121311.623803
+        }
+      ],
+      "name": "linear_axis_cost_down",
+      "description": "Decrease linear_axis cost by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52563.678822,
+      "score_margin_vs_nominal_baseline_mean": 127012.267894,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -253310.323588,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52821.376252,
+          "score_margin_vs_nominal_baseline": 129362.661252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271229.755054,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49457.765258,
+          "score_margin_vs_nominal_baseline": 118444.089786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249164.53529,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63526.359565,
+          "score_margin_vs_nominal_baseline": 134571.72395
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278200.069862,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54155.583999,
+          "score_margin_vs_nominal_baseline": 128927.200678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285753.254837,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42857.309038,
+          "score_margin_vs_nominal_baseline": 123755.663803
+        }
+      ],
+      "name": "rotary_joint_cost_up",
+      "description": "Increase rotary_joint cost by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52563.678822,
+      "score_margin_vs_nominal_baseline_mean": 127012.267894,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -253310.323588,
+          "winner_capex": 32301.411988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52821.376252,
+          "score_margin_vs_nominal_baseline": 129362.661252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271229.755054,
+          "winner_capex": 29173.672754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49457.765258,
+          "score_margin_vs_nominal_baseline": 118444.089786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249164.53529,
+          "winner_capex": 28088.83289,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63526.359565,
+          "score_margin_vs_nominal_baseline": 134571.72395
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278200.069862,
+          "winner_capex": 28977.778062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54155.583999,
+          "score_margin_vs_nominal_baseline": 128927.200678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285753.254837,
+          "winner_capex": 29154.411137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42857.309038,
+          "score_margin_vs_nominal_baseline": 123755.663803
+        }
+      ],
+      "name": "rotary_joint_cost_down",
+      "description": "Decrease rotary_joint cost by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52478.287911,
+      "score_margin_vs_nominal_baseline_mean": 126807.622894,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -253974.448588,
+          "winner_capex": 32965.536988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52527.691252,
+          "score_margin_vs_nominal_baseline": 128945.496252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271628.230054,
+          "winner_capex": 29572.147754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49532.080701,
+          "score_margin_vs_nominal_baseline": 118292.574786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249563.01029,
+          "winner_capex": 28487.30789,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63621.804565,
+          "score_margin_vs_nominal_baseline": 134420.20895
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278598.544862,
+          "winner_capex": 29376.253062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54004.068999,
+          "score_margin_vs_nominal_baseline": 128775.685678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -286151.729837,
+          "winner_capex": 29552.886137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42705.794038,
+          "score_margin_vs_nominal_baseline": 123604.148803
+        }
+      ],
+      "name": "gripper_cost_up",
+      "description": "Increase gripper cost by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52644.843822,
+      "score_margin_vs_nominal_baseline_mean": 127216.912894,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -252646.198588,
+          "winner_capex": 31637.286988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 53115.061252,
+          "score_margin_vs_nominal_baseline": 129779.826252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -270831.280054,
+          "winner_capex": 28775.197754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49362.320258,
+          "score_margin_vs_nominal_baseline": 118595.604786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -248766.06029,
+          "winner_capex": 27690.35789,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63430.914565,
+          "score_margin_vs_nominal_baseline": 134723.23895
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -277801.594862,
+          "winner_capex": 28579.303062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54307.098999,
+          "score_margin_vs_nominal_baseline": 129078.715678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285354.779837,
+          "winner_capex": 28755.936137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 43008.824038,
+          "score_margin_vs_nominal_baseline": 123907.178803
+        }
+      ],
+      "name": "gripper_cost_down",
+      "description": "Decrease gripper cost by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52618.743822,
+      "score_margin_vs_nominal_baseline_mean": 127093.792894,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -253405.198588,
+          "winner_capex": 32396.286988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52858.801252,
+          "score_margin_vs_nominal_baseline": 129444.186252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271324.630054,
+          "winner_capex": 29268.547754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49539.290258,
+          "score_margin_vs_nominal_baseline": 118525.614786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249259.41029,
+          "winner_capex": 28183.70789,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63607.884565,
+          "score_margin_vs_nominal_baseline": 134653.24895
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278294.944862,
+          "winner_capex": 29072.653062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54237.108999,
+          "score_margin_vs_nominal_baseline": 129008.725678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285848.129837,
+          "winner_capex": 29249.286137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42850.634038,
+          "score_margin_vs_nominal_baseline": 123837.188803
+        }
+      ],
+      "name": "controller_channel_cost_up",
+      "description": "Increase controller_channel cost by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52508.613822,
+      "score_margin_vs_nominal_baseline_mean": 126930.742894,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -253215.448588,
+          "winner_capex": 32206.536988,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52783.951252,
+          "score_margin_vs_nominal_baseline": 129281.136252
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271134.880054,
+          "winner_capex": 29078.797754,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49376.240258,
+          "score_margin_vs_nominal_baseline": 118362.564786
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249069.66029,
+          "winner_capex": 27993.95789,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63444.834565,
+          "score_margin_vs_nominal_baseline": 134490.19895
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278105.194862,
+          "winner_capex": 28882.903062,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54074.058999,
+          "score_margin_vs_nominal_baseline": 128845.675678
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285658.379837,
+          "winner_capex": 29059.536137,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42863.984038,
+          "score_margin_vs_nominal_baseline": 123674.138803
+        }
+      ],
+      "name": "controller_channel_cost_down",
+      "description": "Decrease controller_channel cost by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52697.412522,
+      "score_margin_vs_nominal_baseline_mean": 127190.454394,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -253873.881088,
+          "winner_capex": 32864.969488,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52892.858752,
+          "score_margin_vs_nominal_baseline": 129513.523752
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271759.157554,
+          "winner_capex": 29703.075254,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49658.658758,
+          "score_margin_vs_nominal_baseline": 118629.107286
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249693.93779,
+          "winner_capex": 28618.23539,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63727.253065,
+          "score_margin_vs_nominal_baseline": 134756.74145
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278729.472362,
+          "winner_capex": 29507.180562,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54340.601499,
+          "score_margin_vs_nominal_baseline": 129112.218178
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -286282.657337,
+          "winner_capex": 29683.813637,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42867.690538,
+          "score_margin_vs_nominal_baseline": 123940.681303
+        }
+      ],
+      "name": "control_cabinet_costs_up",
+      "description": "Increase control_cabinet_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52429.945122,
+      "score_margin_vs_nominal_baseline_mean": 126834.081394,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -252746.766088,
+          "winner_capex": 31737.854488,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52749.893752,
+          "score_margin_vs_nominal_baseline": 129211.798752
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -270700.352554,
+          "winner_capex": 28644.270254,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49256.871758,
+          "score_margin_vs_nominal_baseline": 118259.072286
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -248635.13279,
+          "winner_capex": 27559.43039,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63325.466065,
+          "score_margin_vs_nominal_baseline": 134386.70645
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -277670.667362,
+          "winner_capex": 28448.375562,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 53970.566499,
+          "score_margin_vs_nominal_baseline": 128742.183178
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285223.852337,
+          "winner_capex": 28625.008637,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42846.927538,
+          "score_margin_vs_nominal_baseline": 123570.646303
+        }
+      ],
+      "name": "control_cabinet_costs_down",
+      "description": "Decrease control_cabinet_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52629.552339,
+      "score_margin_vs_nominal_baseline_mean": 127092.325553,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -253655.676318,
+          "winner_capex": 32646.764718,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52859.967066,
+          "score_margin_vs_nominal_baseline": 129439.211458
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271577.7609,
+          "winner_capex": 29521.6786,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49551.739221,
+          "score_margin_vs_nominal_baseline": 118517.986876
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249489.201851,
+          "winner_capex": 28413.499451,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63636.865488,
+          "score_margin_vs_nominal_baseline": 134668.960325
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278543.894804,
+          "winner_capex": 29321.603004,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54254.149681,
+          "score_margin_vs_nominal_baseline": 129005.278672
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -286100.631141,
+          "winner_capex": 29501.787441,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42845.040241,
+          "score_margin_vs_nominal_baseline": 123830.190435
+        }
+      ],
+      "name": "installation_costs_up",
+      "description": "Increase installation_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52497.805305,
+      "score_margin_vs_nominal_baseline_mean": 126932.210235,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -252964.970857,
+          "winner_capex": 31956.059257,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52782.785439,
+          "score_margin_vs_nominal_baseline": 129286.111047
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -270881.749208,
+          "winner_capex": 28825.666908,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49363.791296,
+          "score_margin_vs_nominal_baseline": 118370.192696
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -248839.868729,
+          "winner_capex": 27764.166329,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63415.853642,
+          "score_margin_vs_nominal_baseline": 134474.487575
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -277856.24492,
+          "winner_capex": 28633.95312,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54057.018316,
+          "score_margin_vs_nominal_baseline": 128849.122684
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285405.878533,
+          "winner_capex": 28807.034833,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42869.577834,
+          "score_margin_vs_nominal_baseline": 123681.137171
+        }
+      ],
+      "name": "installation_costs_down",
+      "description": "Decrease installation_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52571.380722,
+      "score_margin_vs_nominal_baseline_mean": 127017.147394,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -253467.816088,
+          "winner_capex": 32458.904488,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52801.475752,
+          "score_margin_vs_nominal_baseline": 129346.288752
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271360.682554,
+          "winner_capex": 29304.600254,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49492.653758,
+          "score_margin_vs_nominal_baseline": 118454.282286
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249295.46279,
+          "winner_capex": 28219.76039,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63561.248065,
+          "score_margin_vs_nominal_baseline": 134581.91645
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278330.997362,
+          "winner_capex": 29108.705562,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54165.776499,
+          "score_margin_vs_nominal_baseline": 128937.393178
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285884.182337,
+          "winner_capex": 29285.338637,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42835.749538,
+          "score_margin_vs_nominal_baseline": 123765.856303
+        }
+      ],
+      "name": "utility_routing_costs_up",
+      "description": "Increase utility_routing_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 52555.976922,
+      "score_margin_vs_nominal_baseline_mean": 127007.388394,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -253152.831088,
+          "winner_capex": 32143.919488,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 52841.276752,
+          "score_margin_vs_nominal_baseline": 129379.033752
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -271098.827554,
+          "winner_capex": 29042.745254,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 49422.876758,
+          "score_margin_vs_nominal_baseline": 118433.897286
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -249033.60779,
+          "winner_capex": 27957.90539,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 63491.471065,
+          "score_margin_vs_nominal_baseline": 134561.53145
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -278069.142362,
+          "winner_capex": 28846.850562,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 54145.391499,
+          "score_margin_vs_nominal_baseline": 128917.008178
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -285622.327337,
+          "winner_capex": 29023.483637,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42878.868538,
+          "score_margin_vs_nominal_baseline": 123745.471303
+        }
+      ],
+      "name": "utility_routing_costs_down",
+      "description": "Decrease utility_routing_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 54760.21924,
+      "score_margin_vs_nominal_baseline_mean": 129620.960085,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -258155.535386,
+          "winner_capex": 37146.623786,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 54015.17667,
+          "score_margin_vs_nominal_baseline": 131557.02485
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -275605.805967,
+          "winner_capex": 33549.723667,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 52764.749702,
+          "score_margin_vs_nominal_baseline": 121107.614269
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -253377.860223,
+          "winner_capex": 32302.157823,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 66949.55327,
+          "score_margin_vs_nominal_baseline": 137397.974413
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -282546.736571,
+          "winner_capex": 33324.444771,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 57059.051889,
+          "score_margin_vs_nominal_baseline": 131620.109365
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -290126.416508,
+          "winner_capex": 33527.572808,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 43012.564668,
+          "score_margin_vs_nominal_baseline": 126422.077528
+        }
+      ],
+      "name": "service_access_penalties_up",
+      "description": "Increase service_access_penalties by 15%"
+    },
+    {
+      "dominant_winner_family": "gantry_multi_head",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 50195.369393,
+      "score_margin_vs_nominal_baseline_mean": 124403.575703,
+      "winner_target_attainment_fraction_mean": 0.325556,
+      "regime_label": "infeasible_regime_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s11_c001782",
+          "winner_score": -248465.111789,
+          "winner_capex": 27456.200189,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 51627.575835,
+          "score_margin_vs_nominal_baseline": 127168.297655
+        },
+        {
+          "seed": 23,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s23_c001051",
+          "winner_score": -266853.704141,
+          "winner_capex": 24797.621841,
+          "winner_target_attainment_fraction": 0.316667,
+          "winner_shortfall_fraction": 0.683333,
+          "score_margin_vs_best_baseline": 45291.935751,
+          "score_margin_vs_nominal_baseline": 115780.565303
+        },
+        {
+          "seed": 37,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s37_c001081",
+          "winner_score": -244951.210356,
+          "winner_capex": 23875.507956,
+          "winner_target_attainment_fraction": 0.35,
+          "winner_shortfall_fraction": 0.65,
+          "score_margin_vs_best_baseline": 60103.165861,
+          "score_margin_vs_nominal_baseline": 131745.473488
+        },
+        {
+          "seed": 51,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s51_c001130",
+          "winner_score": -273853.403153,
+          "winner_capex": 24631.111353,
+          "winner_target_attainment_fraction": 0.311111,
+          "winner_shortfall_fraction": 0.688889,
+          "score_margin_vs_best_baseline": 51252.116109,
+          "score_margin_vs_nominal_baseline": 126234.291991
+        },
+        {
+          "seed": 73,
+          "winner_family": "gantry_multi_head",
+          "winner_candidate_id": "s73_c001467",
+          "winner_score": -281380.093167,
+          "winner_capex": 24781.249467,
+          "winner_target_attainment_fraction": 0.3,
+          "winner_shortfall_fraction": 0.7,
+          "score_margin_vs_best_baseline": 42702.053407,
+          "score_margin_vs_nominal_baseline": 121089.250077
+        }
+      ],
+      "name": "service_access_penalties_down",
+      "description": "Decrease service_access_penalties by 15%"
+    }
+  ]
+}

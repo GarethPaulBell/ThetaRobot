@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "theta-benchmark"
+version = "0.1.0"
+description = "Neutral architecture-ranking benchmark for automated pick-and-place systems."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "ruff>=0.6.0",
+  "mypy>=1.10.0",
+  "types-PyYAML>=6.0.12.20250516",
+]
+gui = [
+  "numpy==1.26.4",
+  "pandas==2.2.3",
+  "numexpr==2.10.2",
+  "plotly==5.24.1",
+  "streamlit==1.55.0",
+]
+
+[tool.setuptools]
+packages = ["theta_core", "evals", "gui"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = [
+  "--strict-markers",
+  "--cov=theta_core",
+  "--cov=evals",
+  "--cov-report=term-missing",
+  "--cov-report=xml",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["theta_core", "evals"]
+
+[tool.coverage.report]
+fail_under = 20
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+exclude = ["results", ".venv"]
+
+[tool.ruff.lint]
+select = ["E9", "F"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+exclude = "(results|\\.venv)/"

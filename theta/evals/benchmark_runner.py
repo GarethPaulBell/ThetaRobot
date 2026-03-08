@@ -1,0 +1,762 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from theta_core.experiment_log import (
+    save_json,
+    utc_run_id,
+    write_leaderboard_csv,
+    write_markdown_report,
+)
+from evals.sensitivity_runner import summarize_sensitivity
+from theta_core.search import evaluate_seed, summarize_reproducibility
+
+
+def load_and_validate_configs(repo_root: Path) -> dict[str, Any]:
+    proof = _load_yaml(repo_root / "benchmark" / "proof_point.yaml", "proof_point.yaml")
+    required_proof_fields = [
+        "benchmark_name",
+        "canonical_inputs",
+        "architecture_families",
+        "baseline",
+        "search",
+        "result_policy",
+    ]
+    _require_fields(proof, required_proof_fields, "proof_point.yaml")
+
+    refs = proof["canonical_inputs"]
+    _require_fields(
+        refs,
+        ["task_model", "cost_model", "scoring", "success_criteria", "families"],
+        "proof_point.yaml.canonical_inputs",
+    )
+
+    task_model = _load_yaml(repo_root / refs["task_model"], refs["task_model"])
+    cost_model = _load_yaml(repo_root / refs["cost_model"], refs["cost_model"])
+    scoring = _load_yaml(repo_root / refs["scoring"], refs["scoring"])
+    success_criteria = _load_yaml(repo_root / refs["success_criteria"], refs["success_criteria"])
+    families = _load_yaml(repo_root / refs["families"], refs["families"])
+
+    _validate_task_model(task_model)
+    _validate_cost_model(cost_model)
+    _validate_scoring(scoring)
+    _validate_success_criteria(success_criteria)
+    _validate_consistency(proof, task_model, scoring, families)
+
+    return {
+        "proof_point": proof,
+        "task_model": task_model,
+        "cost_model": cost_model,
+        "scoring": scoring,
+        "success_criteria": success_criteria,
+        "families": families,
+    }
+
+
+def run_benchmark(
+    repo_root: Path,
+    *,
+    overrides: dict[str, Any] | None = None,
+    run_root_override: Path | None = None,
+    write_latest_pointer: bool = True,
+) -> dict[str, Any]:
+    cfg = load_and_validate_configs(repo_root)
+    if overrides:
+        _apply_run_overrides(cfg, overrides)
+    proof = cfg["proof_point"]
+    seeds = list(proof["search"]["random_seeds"])
+    run_id = utc_run_id()
+
+    run_root = run_root_override or (repo_root / "results" / "runs" / f"run_{run_id}")
+    reports_dir = repo_root / "results" / "reports"
+    run_root.mkdir(parents=True, exist_ok=True)
+    reports_dir.mkdir(parents=True, exist_ok=True)
+
+    seed_results: list[dict[str, Any]] = []
+    run_files: list[str] = []
+    for seed in seeds:
+        result = evaluate_seed(
+            proof_point_cfg=cfg["proof_point"],
+            task_model_cfg=cfg["task_model"],
+            families_cfg=cfg["families"],
+            scoring_cfg=cfg["scoring"],
+            cost_model_cfg=cfg["cost_model"],
+            seed=int(seed),
+        )
+        seed_results.append(result)
+
+        seed_dir = run_root / f"seed_{seed}"
+        seed_json = seed_dir / "run.json"
+        save_json(
+            seed_json,
+            {
+                "run_id": run_id,
+                "benchmark_name": proof["benchmark_name"],
+                "benchmark_version": proof["benchmark_name"],
+                "seed": int(seed),
+                "config_snapshot": cfg,
+                "seed_result": result,
+            },
+        )
+        run_files.append(str(seed_json))
+
+    reproducibility = summarize_reproducibility(seed_results)
+    global_leaderboard = _global_leaderboard(seed_results)
+    top_per_family = _top_per_family(global_leaderboard)
+    baseline_family = proof["baseline"]["family"]
+    baseline_best = _best_from_family(global_leaderboard, baseline_family)
+    baseline_nominal = _nominal_baseline(seed_results, global_leaderboard)
+    sensitivity_summary = summarize_sensitivity([Path(path) for path in run_files])
+    feasibility_summary = _feasibility_summary(seed_results)
+    regime_summary = _regime_summary(global_leaderboard, cfg["scoring"])
+    flow_realism_summary = _flow_realism_summary(global_leaderboard)
+    contested_regime_summary = _contested_regime_summary(sensitivity_summary)
+    coordination_summary = _coordination_summary(global_leaderboard)
+    verdict_summary = _classify_result(
+        proof=proof,
+        scoring=cfg["scoring"],
+        reproducibility=reproducibility,
+        sensitivity_summary=sensitivity_summary,
+        feasibility_summary=feasibility_summary,
+        regime_summary=regime_summary,
+    )
+
+    summary = {
+        "run_id": run_id,
+        "benchmark_name": proof["benchmark_name"],
+        "run_dir": str(run_root),
+        "summary_path": str(run_root / "summary.json"),
+        "report_path": str(run_root / "report.md"),
+        "effective_arrival_rate_fruit_per_s": cfg["task_model"]["arrival_process"]["rate_fruit_per_s"],
+        "effective_target_fruit_per_s": cfg["scoring"]["primary_objective"]["throughput_target_fruit_per_s"],
+        "seeds": seeds,
+        "reproducibility_summary": reproducibility,
+        "sensitivity_summary": sensitivity_summary,
+        "feasibility_summary": feasibility_summary,
+        "regime_summary": regime_summary,
+        "flow_realism_summary": flow_realism_summary,
+        "contested_regime_summary": contested_regime_summary,
+        "coordination_summary": coordination_summary,
+        "verdict_summary": verdict_summary,
+        "global_leaderboard": global_leaderboard,
+        "top_per_family": top_per_family,
+        "baseline_family": baseline_family,
+        "baseline_best": baseline_best,
+        "baseline_nominal": baseline_nominal,
+        "coverage_report": _coverage(seed_results),
+        "auditor_inputs": {
+            "candidate_count_per_family": _search_coverage(seed_results),
+            "candidate_count_total_per_family": _coverage(seed_results),
+            "best_per_family": top_per_family,
+            "baseline_comparison": {
+                "baseline_best": baseline_best,
+                "baseline_nominal": baseline_nominal,
+                "global_best": global_leaderboard[0] if global_leaderboard else None,
+                "score_margin_vs_best_baseline": _margin(global_leaderboard[0] if global_leaderboard else None, baseline_best),
+                "score_margin_vs_nominal_baseline": _margin(
+                    global_leaderboard[0] if global_leaderboard else None, baseline_nominal
+                ),
+            },
+            "seed_level_variability": reproducibility,
+            "seed_reports": [
+                {
+                    "seed": r["seed"],
+                    "candidate_count_per_family": r["auditor_inputs"]["search_count_per_family"],
+                    "candidate_count_total_per_family": r["auditor_inputs"]["candidate_count_per_family"],
+                    "score_margin_vs_baseline": r["auditor_inputs"]["score_margin_vs_baseline"],
+                    "score_margin_vs_nominal_baseline": r["auditor_inputs"].get(
+                        "score_margin_vs_nominal_baseline"
+                    ),
+                    "best_per_family": r["auditor_inputs"]["best_per_family"],
+                    "baseline_nominal": r["auditor_inputs"].get("baseline_nominal_4_cartesian"),
+                    "parameter_diversity_per_family": r["auditor_inputs"]["parameter_diversity_per_family"],
+                }
+                for r in seed_results
+            ],
+        },
+        "run_files": run_files,
+    }
+
+    save_json(run_root / "summary.json", summary)
+    save_json(run_root / "sensitivity_summary.json", sensitivity_summary)
+    if write_latest_pointer:
+        save_json(reports_dir / "latest_run.json", {
+            "authoritative_run_id": run_id,
+            "authoritative_run_dir": str(run_root),
+            "run_files": run_files,
+            "summary_path": str(run_root / "summary.json"),
+        })
+
+    write_leaderboard_csv(run_root / "global_leaderboard.csv", global_leaderboard)
+    _write_top_per_family_csv(run_root / "top_per_family.csv", top_per_family)
+    write_markdown_report(
+        path=run_root / "report.md",
+        benchmark_name=proof["benchmark_name"],
+        run_id=run_id,
+        seed_results=seed_results,
+        reproducibility=reproducibility,
+        baseline_family=baseline_family,
+        baseline_best=baseline_best,
+        baseline_nominal=baseline_nominal,
+        sensitivity_summary=sensitivity_summary,
+        feasibility_summary=feasibility_summary,
+        regime_summary=regime_summary,
+        flow_realism_summary=flow_realism_summary,
+        contested_regime_summary=contested_regime_summary,
+        coordination_summary=coordination_summary,
+        verdict_summary=verdict_summary,
+    )
+    return summary
+
+
+def _apply_run_overrides(cfg: dict[str, Any], overrides: dict[str, Any]) -> None:
+    arrival_rate = overrides.get("arrival_rate_fruit_per_s")
+    if arrival_rate is not None:
+        rate = float(arrival_rate)
+        cfg["task_model"]["arrival_process"]["rate_fruit_per_s"] = rate
+        cfg["task_model"]["throughput_target_fruit_per_s"] = rate
+        cfg["scoring"]["primary_objective"]["throughput_target_fruit_per_s"] = rate
+    target_rate = overrides.get("throughput_target_fruit_per_s")
+    if target_rate is not None:
+        cfg["task_model"]["throughput_target_fruit_per_s"] = float(target_rate)
+        cfg["scoring"]["primary_objective"]["throughput_target_fruit_per_s"] = float(target_rate)
+    total_candidates = overrides.get("total_candidates")
+    if total_candidates is not None:
+        cfg["proof_point"]["search"]["total_candidates"] = int(total_candidates)
+    random_seeds = overrides.get("random_seeds")
+    if random_seeds is not None:
+        cfg["proof_point"]["search"]["random_seeds"] = [int(seed) for seed in random_seeds]
+    benchmark_name = overrides.get("benchmark_name")
+    if benchmark_name is not None:
+        cfg["proof_point"]["benchmark_name"] = str(benchmark_name)
+    _validate_task_model(cfg["task_model"])
+    _validate_scoring(cfg["scoring"])
+    _validate_consistency(cfg["proof_point"], cfg["task_model"], cfg["scoring"], cfg["families"])
+
+
+def _load_yaml(path: Path, label: str) -> dict[str, Any]:
+    if not path.exists():
+        raise ValueError(f"Missing config file referenced by manifest: {label} ({path})")
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{label} must contain a YAML mapping")
+    return data
+
+
+def _require_fields(obj: dict[str, Any], fields: list[str], label: str) -> None:
+    missing = [field for field in fields if field not in obj]
+    if missing:
+        raise ValueError(f"{label} missing required fields: {missing}")
+
+
+def _validate_task_model(task_model: dict[str, Any]) -> None:
+    required = [
+        "pick_region_m",
+        "place_region_m",
+        "footprint_limit_m",
+        "height_limit_m",
+        "throughput_target_fruit_per_s",
+        "evaluation_horizon_s",
+        "arrival_process",
+        "max_effector_velocity_m_per_s",
+        "max_effector_acceleration_m_per_s2",
+    ]
+    _require_fields(task_model, required, "task_model")
+    handling = task_model.get("handling_variability")
+    if handling is not None:
+        _require_fields(
+            handling,
+            [
+                "settle_time_s",
+                "arrival_jitter_fraction",
+                "service_time_jitter_fraction",
+                "diameter_velocity_sensitivity",
+                "mass_acceleration_sensitivity",
+                "bruising_speed_scale",
+            ],
+            "task_model.handling_variability",
+        )
+    source_flow = task_model.get("source_flow")
+    if source_flow is not None:
+        _require_fields(
+            source_flow,
+            [
+                "burst_probability",
+                "burst_length_tasks",
+                "burst_interval_scale",
+                "recovery_interval_scale",
+            ],
+            "task_model.source_flow",
+        )
+    place_congestion = task_model.get("place_congestion")
+    if place_congestion is not None:
+        _require_fields(
+            place_congestion,
+            [
+                "enabled",
+                "lane_count",
+                "local_delay_s",
+                "occupancy_window_s",
+                "same_lane_penalty_s",
+                "cross_lane_spill_probability",
+            ],
+            "task_model.place_congestion",
+        )
+    failure_handling = task_model.get("failure_handling")
+    if failure_handling is not None:
+        _require_fields(
+            failure_handling,
+            [
+                "grasp_failure_probability",
+                "diameter_failure_sensitivity",
+                "mass_failure_sensitivity",
+                "retry_service_fraction",
+                "max_retries",
+                "skip_after_failure_probability",
+                "regrasp_settle_time_s",
+            ],
+            "task_model.failure_handling",
+        )
+
+
+def _validate_cost_model(cost_model: dict[str, Any]) -> None:
+    _require_fields(cost_model, ["component_costs", "complexity_weights"], "cost_model")
+    _require_fields(
+        cost_model["component_costs"],
+        ["linear_axis", "rotary_joint", "gripper", "controller_channel"],
+        "cost_model.component_costs",
+    )
+
+
+def _validate_scoring(scoring: dict[str, Any]) -> None:
+    _require_fields(scoring, ["scoring_mode", "primary_objective", "classification_rules"], "scoring")
+    _require_fields(
+        scoring["primary_objective"], ["throughput_target_fruit_per_s"], "scoring.primary_objective"
+    )
+    if scoring["scoring_mode"] not in ("constrained_cost_minimisation", "utility_score", "ranking_tradeoff"):
+        raise ValueError(
+            "scoring.scoring_mode must be 'constrained_cost_minimisation', 'utility_score', or 'ranking_tradeoff'"
+        )
+    regime_cfg = scoring.get("regime_analysis")
+    if regime_cfg is not None:
+        _require_fields(
+            regime_cfg,
+            [
+                "arrival_rate_sweep_fruit_per_s",
+                "contested_attainment_fraction",
+                "near_target_attainment_fraction",
+                "sensitivity_target_fractions",
+                "weight_perturbation_fraction",
+                "calibrated_target_source",
+                "calibrated_target_multiplier",
+                "contested_deficit_weight_scale",
+                "contested_throughput_weight_scale",
+                "classification",
+                "primary_selection",
+            ],
+            "scoring.regime_analysis",
+        )
+        _require_fields(
+            regime_cfg["classification"],
+            [
+                "contested_min_attainment_ratio",
+                "contested_max_attainment_ratio",
+                "edge_min_attainment_ratio",
+            ],
+            "scoring.regime_analysis.classification",
+        )
+        _require_fields(
+            regime_cfg["primary_selection"],
+            [
+                "minimum_nontrivial_family_count",
+                "minimum_feasible_candidates_per_family",
+                "dominance_threshold",
+            ],
+            "scoring.regime_analysis.primary_selection",
+        )
+
+
+def _validate_success_criteria(success_criteria: dict[str, Any]) -> None:
+    _require_fields(
+        success_criteria,
+        ["success_criteria"],
+        "success_criteria",
+    )
+    rules = success_criteria["success_criteria"]
+    _require_fields(
+        rules,
+        ["robust_winner", "conditional_winner", "no_clear_winner", "benchmark_inconclusive"],
+        "success_criteria.success_criteria",
+    )
+
+
+def _validate_consistency(
+    proof: dict[str, Any], task_model: dict[str, Any], scoring: dict[str, Any], families: dict[str, Any]
+) -> None:
+    if not isinstance(proof["architecture_families"], list) or not proof["architecture_families"]:
+        raise ValueError("proof_point.yaml architecture_families must be a non-empty list")
+
+    family_pool = families.get("families", {})
+    for family in proof["architecture_families"]:
+        if family not in family_pool:
+            raise ValueError(f"Family '{family}' from proof_point.yaml missing in families.yaml")
+    baseline_family = proof["baseline"].get("family")
+    if baseline_family not in proof["architecture_families"]:
+        raise ValueError("Baseline family must also appear in proof_point.yaml architecture_families")
+    nominal_params = proof.get("baseline", {}).get("nominal_configuration", {}).get("parameters", {})
+    if nominal_params:
+        family_cfg = family_pool.get(baseline_family, {})
+        family_params = family_cfg.get("parameters", {})
+        unknown_nominal = sorted(set(nominal_params.keys()) - set(family_params.keys()))
+        if unknown_nominal:
+            raise ValueError(
+                f"Baseline nominal_configuration.parameters reference undefined parameters: {unknown_nominal}"
+            )
+    if int(proof["search"]["total_candidates"]) <= 0:
+        raise ValueError("search.total_candidates must be > 0")
+    seeds = proof["search"].get("random_seeds", [])
+    if not isinstance(seeds, list) or not seeds:
+        raise ValueError("search.random_seeds must be a non-empty list")
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("search.random_seeds must not contain duplicates")
+
+    throughput_a = float(task_model["throughput_target_fruit_per_s"])
+    throughput_b = float(scoring["primary_objective"]["throughput_target_fruit_per_s"])
+    if abs(throughput_a - throughput_b) > 1e-9:
+        raise ValueError(
+            "Inconsistent throughput target: task_model.throughput_target_fruit_per_s "
+            "must equal scoring.primary_objective.throughput_target_fruit_per_s"
+        )
+
+
+def _global_leaderboard(seed_results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for result in seed_results:
+        rows.extend(result["ranked_results"])
+    return sorted(rows, key=lambda r: r["metrics"]["score"], reverse=True)
+
+
+def _top_per_family(global_leaderboard: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for row in global_leaderboard:
+        family = row["candidate"]["family"]
+        if family not in out:
+            out[family] = row
+    return out
+
+
+def _best_from_family(global_leaderboard: list[dict[str, Any]], family: str) -> dict[str, Any] | None:
+    for row in global_leaderboard:
+        if row["candidate"]["family"] == family:
+            return row
+    return None
+
+
+def _nominal_baseline(seed_results: list[dict[str, Any]], global_leaderboard: list[dict[str, Any]]) -> dict[str, Any] | None:
+    for row in global_leaderboard:
+        if row["candidate"].get("source") == "baseline_nominal":
+            return {"candidate": row["candidate"], "feasible": True, "metrics": row["metrics"]}
+    for result in seed_results:
+        record = result["auditor_inputs"].get("baseline_nominal_4_cartesian")
+        if record:
+            return record
+    return None
+
+
+def _feasibility_summary(seed_results: list[dict[str, Any]]) -> dict[str, Any]:
+    totals: dict[str, int] = {}
+    feasible: dict[str, int] = {}
+    rejection_reasons: dict[str, dict[str, int]] = {}
+    reachability_stages: dict[str, dict[str, int]] = {}
+    for result in seed_results:
+        seed_audit = result["auditor_inputs"]
+        for family, count in result["family_coverage"].items():
+            totals[family] = totals.get(family, 0) + int(count)
+        for family, count in seed_audit.get("feasible_count_per_family", {}).items():
+            feasible[family] = feasible.get(family, 0) + int(count)
+        for family, reason_counts in seed_audit.get("rejection_reason_counts_per_family", {}).items():
+            family_counts = rejection_reasons.setdefault(family, {})
+            for reason, count in reason_counts.items():
+                family_counts[reason] = family_counts.get(reason, 0) + int(count)
+        for family, stage_counts in seed_audit.get("reachability_stage_counts_per_family", {}).items():
+            family_stage_counts = reachability_stages.setdefault(family, {})
+            for stage, count in stage_counts.items():
+                family_stage_counts[stage] = family_stage_counts.get(stage, 0) + int(count)
+    feasible_fraction = {
+        family: round(feasible.get(family, 0) / max(1, totals.get(family, 0)), 6)
+        for family in totals
+    }
+    max_gap = 0.0
+    if feasible_fraction:
+        max_gap = max(feasible_fraction.values()) - min(feasible_fraction.values())
+    return {
+        "generated_count_per_family": totals,
+        "feasible_count_per_family": feasible,
+        "feasible_fraction_per_family": feasible_fraction,
+        "max_feasible_fraction_gap": round(max_gap, 6),
+        "rejection_reason_counts_per_family": rejection_reasons,
+        "reachability_stage_counts_per_family": reachability_stages,
+        "second_stage_pass_count_per_family": {
+            family: counts.get("second_stage_pass", 0) for family, counts in reachability_stages.items()
+        },
+        "second_stage_reject_count_per_family": {
+            family: counts.get("second_stage_reject", 0) for family, counts in reachability_stages.items()
+        },
+    }
+
+
+def _classify_result(
+    proof: dict[str, Any],
+    scoring: dict[str, Any],
+    reproducibility: dict[str, Any],
+    sensitivity_summary: dict[str, Any],
+    feasibility_summary: dict[str, Any],
+    regime_summary: dict[str, Any],
+) -> dict[str, Any]:
+    min_seed_agreement = float(scoring["classification_rules"].get("minimum_seed_agreement_fraction", 0.6))
+    robust_margin_fraction = float(scoring["classification_rules"].get("robust_margin_fraction", 0.05))
+    winner_agreement = float(reproducibility.get("winner_family_agreement_fraction", 0.0) or 0.0)
+    nominal_margin = sensitivity_summary.get("scenarios", [{}])[0].get("score_margin_vs_nominal_baseline_mean")
+    changed_scenarios = list(sensitivity_summary.get("winner_changed_scenarios", []))
+    feasible_gap = float(feasibility_summary.get("max_feasible_fraction_gap", 0.0) or 0.0)
+    sensitivity_available = int(sensitivity_summary.get("scenario_count", 0)) > 1
+    regime_label = str(regime_summary.get("regime_label", "unknown"))
+
+    reasons: list[str] = []
+    label = "robust winner"
+
+    if not sensitivity_available and proof.get("result_policy", {}).get("require_sensitivity_checks", False):
+        label = "benchmark inconclusive"
+        reasons.append("required sensitivity checks were not executed")
+    if winner_agreement < min_seed_agreement:
+        label = "benchmark inconclusive"
+        reasons.append("winner family is unstable across seeds")
+    if feasible_gap > 0.15:
+        label = "benchmark inconclusive"
+        reasons.append("effective feasible coverage differs materially across families")
+    if regime_label == "infeasible_regime_ranking":
+        reasons.append("ranking is being evaluated in a strongly subtarget throughput regime")
+
+    if label != "benchmark inconclusive":
+        if changed_scenarios:
+            label = "conditional winner"
+            reasons.append("winner family changes under mild perturbations")
+        elif nominal_margin is None or nominal_margin <= 0.0:
+            label = "no clear winner"
+            reasons.append("winner does not maintain a positive margin over the nominal baseline")
+        else:
+            base_row = next((x for x in sensitivity_summary.get("scenarios", []) if x.get("name") == "base"), None)
+            nominal_margins = [
+                float(seed_row["score_margin_vs_nominal_baseline"])
+                for seed_row in (base_row or {}).get("per_seed", [])
+                if seed_row.get("score_margin_vs_nominal_baseline") is not None
+            ]
+            if nominal_margins:
+                min_margin = min(nominal_margins)
+                mean_margin = sum(nominal_margins) / len(nominal_margins)
+                margin_fraction = min_margin / max(1.0, abs(mean_margin))
+                if margin_fraction < robust_margin_fraction:
+                    label = "conditional winner"
+                    reasons.append("margin over nominal baseline is reproducible but not robust")
+            if label == "robust winner":
+                reasons.append("winner is stable across seeds and mild perturbations")
+
+    return {
+        "label": label,
+        "reasons": reasons,
+        "winner_family_agreement_fraction": round(winner_agreement, 6),
+        "max_feasible_fraction_gap": round(feasible_gap, 6),
+        "winner_changed_scenarios": changed_scenarios,
+        "sensitivity_available": sensitivity_available,
+        "regime_label": regime_label,
+    }
+
+
+def _regime_summary(global_leaderboard: list[dict[str, Any]], scoring: dict[str, Any]) -> dict[str, Any]:
+    target = float(scoring["primary_objective"]["throughput_target_fruit_per_s"])
+    regime_cfg = scoring.get("regime_analysis", {})
+    contested_fraction = float(regime_cfg.get("contested_attainment_fraction", 0.75))
+    near_target_fraction = float(regime_cfg.get("near_target_attainment_fraction", 0.9))
+    if not global_leaderboard or target <= 0.0:
+        return {
+            "target_fruit_per_s": target,
+            "winner_attainment_fraction": None,
+            "best_attainment_fraction": None,
+            "top10_attainment_fraction_mean": None,
+            "regime_label": "unknown",
+        }
+    winner_attainment = float(global_leaderboard[0]["metrics"]["throughput"]) / target
+    top_attainments = [
+        float(row["metrics"]["throughput"]) / target
+        for row in global_leaderboard[:10]
+    ]
+    best_attainment = max(top_attainments)
+    mean_attainment = sum(top_attainments) / len(top_attainments)
+    if mean_attainment >= near_target_fraction:
+        regime_label = "near_target_ranking"
+    elif mean_attainment >= contested_fraction:
+        regime_label = "contested_but_subtarget"
+    else:
+        regime_label = "infeasible_regime_ranking"
+    return {
+        "target_fruit_per_s": round(target, 6),
+        "winner_attainment_fraction": round(winner_attainment, 6),
+        "best_attainment_fraction": round(best_attainment, 6),
+        "top10_attainment_fraction_mean": round(mean_attainment, 6),
+        "regime_label": regime_label,
+    }
+
+
+def _flow_realism_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str, Any]:
+    if not global_leaderboard:
+        return {
+            "winner_burst_arrival_fraction": None,
+            "winner_place_congestion_delay_s": None,
+            "winner_retry_event_fraction": None,
+            "winner_skipped_task_fraction": None,
+            "top10_place_congestion_delay_s_mean": None,
+            "top10_retry_event_fraction_mean": None,
+            "top10_skipped_task_fraction_mean": None,
+        }
+    winner_metrics = global_leaderboard[0]["metrics"]
+    top_rows = global_leaderboard[:10]
+    return {
+        "winner_burst_arrival_fraction": round(float(winner_metrics.get("burst_arrival_fraction", 0.0)), 6),
+        "winner_place_congestion_delay_s": round(float(winner_metrics.get("place_congestion_delay_s", 0.0)), 6),
+        "winner_retry_event_fraction": round(float(winner_metrics.get("retry_event_fraction", 0.0)), 6),
+        "winner_skipped_task_fraction": round(float(winner_metrics.get("skipped_task_fraction", 0.0)), 6),
+        "top10_place_congestion_delay_s_mean": round(
+            sum(float(row["metrics"].get("place_congestion_delay_s", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+        "top10_retry_event_fraction_mean": round(
+            sum(float(row["metrics"].get("retry_event_fraction", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+        "top10_skipped_task_fraction_mean": round(
+            sum(float(row["metrics"].get("skipped_task_fraction", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+    }
+
+
+def _contested_regime_summary(sensitivity_summary: dict[str, Any]) -> dict[str, Any]:
+    scenario = next(
+        (item for item in sensitivity_summary.get("scenarios", []) if item.get("name") == "observed_contested_regime"),
+        None,
+    )
+    if not scenario:
+        return {
+            "available": False,
+            "dominant_winner_family": None,
+            "derived_target_fruit_per_s": None,
+            "regime_label": None,
+            "score_margin_vs_nominal_baseline_mean": None,
+        }
+    return {
+        "available": True,
+        "dominant_winner_family": scenario.get("dominant_winner_family"),
+        "derived_target_fruit_per_s": scenario.get("derived_target_fruit_per_s"),
+        "regime_label": scenario.get("regime_label"),
+        "score_margin_vs_nominal_baseline_mean": scenario.get("score_margin_vs_nominal_baseline_mean"),
+    }
+
+
+def _coordination_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str, Any]:
+    if not global_leaderboard:
+        return {
+            "winner_reservation_delay_s": None,
+            "winner_shared_zone_delay_s": None,
+            "winner_corridor_delay_s": None,
+            "winner_shared_zone_conflicts": None,
+            "winner_corridor_conflicts": None,
+            "top10_reservation_delay_s_mean": None,
+            "top10_corridor_conflicts_mean": None,
+        }
+    winner = global_leaderboard[0]["metrics"]
+    top_rows = global_leaderboard[:10]
+    return {
+        "winner_reservation_delay_s": round(float(winner.get("reservation_delay_s", 0.0)), 6),
+        "winner_shared_zone_delay_s": round(float(winner.get("shared_zone_delay_s", 0.0)), 6),
+        "winner_corridor_delay_s": round(float(winner.get("corridor_delay_s", 0.0)), 6),
+        "winner_shared_zone_conflicts": int(winner.get("shared_zone_conflicts", 0)),
+        "winner_corridor_conflicts": int(winner.get("corridor_conflicts", 0)),
+        "top10_reservation_delay_s_mean": round(
+            sum(float(row["metrics"].get("reservation_delay_s", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+        "top10_corridor_conflicts_mean": round(
+            sum(float(row["metrics"].get("corridor_conflicts", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+    }
+
+
+def _coverage(seed_results: list[dict[str, Any]]) -> dict[str, int]:
+    coverage: dict[str, int] = {}
+    for result in seed_results:
+        for family, count in result["family_coverage"].items():
+            coverage[family] = coverage.get(family, 0) + int(count)
+    return coverage
+
+
+def _search_coverage(seed_results: list[dict[str, Any]]) -> dict[str, int]:
+    coverage: dict[str, int] = {}
+    for result in seed_results:
+        for family, count in result["family_search_coverage"].items():
+            coverage[family] = coverage.get(family, 0) + int(count)
+    return coverage
+
+
+def _margin(winner: dict[str, Any] | None, baseline: dict[str, Any] | None) -> float | None:
+    if not winner or not baseline or "metrics" not in winner or "metrics" not in baseline:
+        return None
+    return round(float(winner["metrics"]["score"]) - float(baseline["metrics"]["score"]), 6)
+
+
+def _write_top_per_family_csv(path: Path, top_per_family: dict[str, dict[str, Any]]) -> None:
+    import csv
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["family", "candidate_id", "seed", "throughput", "capex", "complexity", "score"],
+        )
+        writer.writeheader()
+        for family, row in sorted(top_per_family.items()):
+            c = row["candidate"]
+            m = row["metrics"]
+            writer.writerow(
+                {
+                    "family": family,
+                    "candidate_id": c["candidate_id"],
+                    "seed": c["seed"],
+                    "throughput": m["throughput"],
+                    "capex": m["capex"],
+                    "complexity": m["complexity"],
+                    "score": m["score"],
+                }
+            )
+
+
+if __name__ == "__main__":
+    summary = run_benchmark(ROOT)
+    print(json.dumps(
+        {
+            "run_id": summary["run_id"],
+            "benchmark_name": summary["benchmark_name"],
+            "baseline_family": summary["baseline_family"],
+            "leaderboard_rows": len(summary["global_leaderboard"]),
+        },
+        indent=2,
+    ))

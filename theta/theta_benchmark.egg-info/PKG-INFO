@@ -1,0 +1,119 @@
+Metadata-Version: 2.4
+Name: theta-benchmark
+Version: 0.1.0
+Summary: Neutral architecture-ranking benchmark for automated pick-and-place systems.
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+Requires-Dist: PyYAML>=6.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0; extra == "dev"
+Requires-Dist: pytest-cov>=5.0; extra == "dev"
+Requires-Dist: ruff>=0.6.0; extra == "dev"
+Requires-Dist: mypy>=1.10.0; extra == "dev"
+Requires-Dist: types-PyYAML>=6.0.12.20250516; extra == "dev"
+Provides-Extra: gui
+Requires-Dist: numpy==1.26.4; extra == "gui"
+Requires-Dist: pandas==2.2.3; extra == "gui"
+Requires-Dist: numexpr==2.10.2; extra == "gui"
+Requires-Dist: plotly==5.24.1; extra == "gui"
+Requires-Dist: streamlit==1.55.0; extra == "gui"
+
+# Theta
+
+Neutral benchmark framework for testing whether Theta can rank machine architectures for pick-and-place without human steering.
+
+## Governance
+
+- `AGENTS.md` defines durable project rules and invariants.
+- `skills/proof-point-auditor/SKILL.md` defines the challenge workflow for result classification.
+- Search and judgment are separated:
+  - Search path: `theta_core/*` and `evals/benchmark_runner.py`
+  - Judgment path: `skills/proof-point-auditor/*` and auditor inputs emitted by eval runners
+
+## Repository layout
+
+- `benchmark/`: benchmark, family grammar, scoring, and success criteria configs
+- `theta_core/`: generation, simulation, scoring, and search core
+- `evals/`: benchmark, sensitivity, family comparison, and reproducibility runners
+- `results/runs/`: run artifacts
+- `results/reports/`: summarized reports and auditor-ready packets
+
+## Canonical input split
+
+- `benchmark/proof_point.yaml`: manifest and benchmark contract
+- `benchmark/task_model.yaml`: task/object/workspace/handling assumptions
+- `benchmark/cost_model.yaml`: CapEx proxies and complexity costs
+- `benchmark/scoring.yaml`: scoring mode and coefficients
+- `benchmark/success_criteria.yaml`: verdict rules
+
+`proof_point.yaml` references the canonical config files through `canonical_inputs`.
+
+## Run artifacts
+
+- Existing files under `results/` are non-canonical historical artifacts.
+- New benchmark runs are written to timestamped folders: `results/runs/run_<UTC timestamp>/seed_<seed>/run.json`.
+- Current authoritative run is tracked in `results/reports/latest_run.json`.
+
+## Run benchmark
+
+From repository root:
+
+```powershell
+python theta/evals/benchmark_runner.py
+```
+
+Primary outputs for each run:
+- `results/runs/run_<UTC timestamp>/summary.json`
+- `results/runs/run_<UTC timestamp>/global_leaderboard.csv`
+- `results/runs/run_<UTC timestamp>/top_per_family.csv`
+- `results/runs/run_<UTC timestamp>/report.md`
+- `results/reports/latest_run.json` (authoritative pointer)
+
+## Developer quality baseline
+
+Install dev tools:
+
+```powershell
+pip install -e ".[dev]"
+```
+
+Run lint/type/tests:
+
+```powershell
+ruff check .
+mypy theta_core evals tests
+pytest
+```
+
+GitHub Actions CI runs the same checks from `.github/workflows/ci.yml`.
+
+## Results GUI
+
+Install GUI dependencies:
+
+```powershell
+pip install -r theta/gui/requirements.txt
+```
+
+Run the dashboard:
+
+```powershell
+streamlit run theta/gui/results_dashboard.py
+```
+
+The GUI reads `results/reports/latest_run.json` by default and lets you switch between run IDs.
+
+If you see `ValueError: numpy.dtype size changed` while launching the GUI, reinstall the pinned GUI stack:
+
+```powershell
+pip install --user --upgrade --force-reinstall -r theta/gui/requirements.txt
+```
+
+For best isolation from unrelated global packages, use a virtual environment:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r theta/gui/requirements.txt
+streamlit run theta/gui/results_dashboard.py
+```

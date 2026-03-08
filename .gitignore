@@ -1,0 +1,13 @@
+# Top-level virtual environment
+.venv/
+venv/
+
+# Python cache/artifacts outside the theta/ subproject
+__pycache__/
+*.py[cod]
+
+# Editor / OS noise at repo root
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

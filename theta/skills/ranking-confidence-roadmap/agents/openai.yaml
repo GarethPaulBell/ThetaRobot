@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ranking Confidence Roadmap"
+  short_description: "Prioritize realism upgrades from audit reports"
+  default_prompt: "Use $ranking-confidence-roadmap to turn the latest Model Explainer / Confidence Auditor report into a prioritized roadmap for improving ranking confidence."

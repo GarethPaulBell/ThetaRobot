@@ -1,0 +1,263 @@
+---
+name: model-explainer-confidence-auditor
+description: Reads the Theta benchmark implementation and writes a prose audit of what each model actually does, what it omits, how it compares to an ideal implementation, and how much confidence to place in it. Use when you need a plain-English benchmark legibility audit, confidence assessment, or model-by-model explanation grounded in the actual Theta code and latest run artifacts.
+---
+
+# Purpose
+
+Use this skill when you need to understand, in plain English, what the Theta benchmark models are actually doing and how much trust to place in the results.
+
+This skill is not for improving benchmark score.
+This skill is for making the benchmark legible.
+
+The goal is to produce a human-readable audit that helps Gareth evaluate:
+- what each model is trying to represent
+- how it is implemented right now
+- what assumptions are baked in
+- what is omitted
+- what biases or distortions may result
+- how close the current model is to an ideal high-fidelity implementation
+- how much confidence to place in each submodel
+
+# Core rule
+
+Always distinguish between:
+1. what the code literally does
+2. what we might wish it represented
+
+Do not blur those together.
+
+# Inputs to read
+
+Read and use, where present:
+- `benchmark/proof_point.yaml`
+- `benchmark/task_model.yaml`
+- `benchmark/cost_model.yaml`
+- `benchmark/scoring.yaml`
+- `benchmark/success_criteria.yaml`
+- `benchmark/families.yaml`
+- `theta_core/*.py`
+- `evals/*.py`
+- `results/runs/<latest>/` outputs
+- auditor outputs and benchmark reports, if present
+
+Base the report on the actual implementation first, then compare it to an ideal reference model.
+
+# Output goals
+
+Produce a prose report that helps a human judge confidence in the benchmark.
+
+The report must answer questions such as:
+- How is multi-arm coordination modeled?
+- How are trajectory times estimated?
+- How are reachability and feasibility screened?
+- How is CapEx estimated?
+- How is operational complexity represented?
+- What assumptions are likely to distort rankings?
+- Which parts of the benchmark are trustworthy, and which are weak proxies?
+
+# Required report structure
+
+Use these sections in order.
+
+## 1. Executive summary
+Provide:
+- one short paragraph on overall benchmark confidence
+- one short paragraph on the biggest ranking-distortion risks
+- the top 3 improvements that would most increase confidence
+
+## 2. Benchmark task model
+Explain:
+- what objects are assumed to be
+- how the workspace is defined
+- how tasks are generated
+- what throughput target means operationally
+- what handling constraints exist
+- what is omitted relative to a richer physical task model
+
+Then score confidence.
+
+## 3. Architecture grammar
+Explain:
+- what machine families exist
+- how primitives and parameter bounds define the design space
+- whether the grammar is balanced across families
+- whether one family appears easier to instantiate feasibly
+
+Then score confidence.
+
+## 4. Reachability / feasibility screen
+Explain:
+- how candidates are rejected before deeper evaluation
+- what geometric simplifications are used
+- whether feasibility density differs by family
+- whether this screen could bias search outcomes
+
+Then score confidence.
+
+## 5. Inner-loop trajectory model
+Explain:
+- how motion time is estimated
+- how acceleration penalties are represented
+- whether start/end regions are treated as volumes or points
+- how family-specific dynamics are handled or ignored
+- how this differs from a true constrained trajectory optimizer
+
+Then score confidence.
+
+## 6. Middle-loop coordination model
+Explain:
+- how tasks are assigned to movers
+- how sequencing is handled
+- how conflicts, waiting, and utilization are estimated
+- whether collisions are modeled explicitly or heuristically
+- how this differs from an ideal multi-agent scheduling model
+
+Then score confidence.
+
+## 7. Cost model
+Explain:
+- how CapEx is estimated
+- what component costs are included
+- what structure, controls, commissioning, maintenance, or integration costs are omitted
+- which families are most likely to be mispriced by the current model
+
+Then score confidence.
+
+## 8. Scoring model
+Explain:
+- the primary objective
+- backup utility score if present
+- role of throughput target
+- role of complexity and conflict penalties
+- how sensitive conclusions appear to be to target changes
+
+Then score confidence.
+
+## 9. Search process
+Explain:
+- how candidates are generated
+- whether search is family-balanced in count and in practical effective coverage
+- what random seeds are doing
+- whether one family appears to have a denser feasible region
+- what this means for interpretation
+
+Then score confidence.
+
+## 10. Result interpretation
+Explain:
+- what the current benchmark result actually proves
+- what it does not prove
+- whether the winner is robust, conditional, or likely a search artifact
+- whether the naive 4-Cartesian baseline appears genuinely dominated
+- whether the benchmark is starting to reveal regime boundaries rather than a single winner
+
+Then score confidence.
+
+## 11. Confidence table
+Finish with a compact table:
+
+| Model | Current approach | Confidence (1-5) | Main bias risk | Likely ranking impact | Upgrade priority |
+|---|---|---:|---|---|---:|
+
+## 12. Final verdict
+End with:
+- Overall benchmark confidence: low / medium / medium-high / high
+- Why: one short paragraph
+- What to improve next: top 3 upgrades
+
+# Confidence scoring rubric
+
+Score each model against an ideal reference implementation.
+
+Use this scale:
+
+- 5 / 5 = close to engineering-grade for the benchmark purpose
+- 4 / 5 = good simplified model, unlikely to mislead on the main ranking question
+- 3 / 5 = useful directional proxy, but large caveats
+- 2 / 5 = weak proxy, meaningful risk of ranking distortion
+- 1 / 5 = too crude to trust for architecture conclusions
+
+For each score, also state:
+- why it got that score
+- the largest missing realism term
+- whether improving that term is likely to change ranking materially
+
+# Ideal-reference comparison rule
+
+For every section, compare the current implementation against an ideal but expensive version.
+
+Examples:
+
+## Coordination model
+Current might be:
+- heuristic scheduler
+- approximate conflicts
+- simple utilization metrics
+
+Ideal would be:
+- time-resolved multi-agent scheduler
+- explicit shared-workspace occupancy
+- deadlock analysis
+- stochastic arrivals and execution variability
+- richer collision and blocking model
+
+## Cost model
+Current might be:
+- simple component proxies
+
+Ideal would be:
+- BOM-style costing
+- frame/stiffness scaling
+- controls and integration labor
+- commissioning cost
+- maintenance and access penalties
+- family-specific hidden costs
+
+## Trajectory model
+Current might be:
+- travel-time estimate with acceleration proxy
+
+Ideal would be:
+- constrained trajectory optimization
+- start/end region optimization
+- actuator limits
+- jerk penalties
+- obstacle-aware pathing
+- family-specific dynamics
+
+State clearly:
+- what the ideal would do differently
+- whether that difference is likely to affect architecture ranking
+
+# Tone and standards
+
+The report must be:
+- plain English
+- technically precise
+- skeptical but fair
+- explicit about uncertainty
+- willing to say "this part is too weak to trust yet"
+
+Do not:
+- cheerlead
+- hide weak spots
+- imply the model is richer than it is
+- collapse useful into accurate
+
+# Required behavioral rules
+
+- Always begin from the actual implementation.
+- Quote formulas or heuristics in prose where helpful.
+- Call out asymmetries across families explicitly.
+- Treat conditional winner as a legitimate and important outcome.
+- If a model is too weak to support the current conclusion, say so directly.
+- If the benchmark seems to be discovering regime transitions, say that explicitly.
+
+# Preferred final framing
+
+The best report should leave Gareth able to answer:
+- Which parts of this benchmark do I trust?
+- Which parts are crude but directionally useful?
+- Which parts could still be fooling me?
+- What should I improve next if I want stronger design conclusions?

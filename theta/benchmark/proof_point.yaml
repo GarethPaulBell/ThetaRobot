@@ -1,0 +1,51 @@
+benchmark_name: theta_proof_point_v1
+goal: >
+  Test whether Theta can identify a materially better machine concept than
+  the obvious 4-Cartesian-arm baseline without human steering.
+
+canonical_inputs:
+  task_model: benchmark/task_model.yaml
+  cost_model: benchmark/cost_model.yaml
+  scoring: benchmark/scoring.yaml
+  success_criteria: benchmark/success_criteria.yaml
+  families: benchmark/families.yaml
+
+architecture_families:
+  - cartesian_multi_arm
+  - rod_link_grabber_array
+  - gantry_multi_head
+
+baseline:
+  family: cartesian_multi_arm
+  nominal_configuration:
+    num_arms: 4
+    parameters:
+      travel_x_m: 1.25
+      travel_y_m: 0.82
+      travel_z_m: 0.38
+      grippers_per_arm: 1
+      arm_spacing_m: 0.16
+      frame_overhang_m: 0.04
+
+search:
+  family_balanced_budget: true
+  total_candidates: 3000
+  random_seeds: [11, 23, 37, 51, 73]
+
+result_policy:
+  allow_non_obvious_winner: true
+  require_sensitivity_checks: true
+  require_reproducibility_checks: true
+
+pass_condition: >
+  The benchmark passes if Theta surfaces a genuinely superior architecture
+  under neutral assumptions, with reproducible and reasonably robust
+  advantage over the 4-Cartesian baseline. The superior architecture may be
+  rod-based or another family.
+
+fail_modes:
+  - winner only appears in one seed
+  - winner disappears under mild cost perturbations
+  - baseline family clearly underexplored
+  - architecture representation strongly favors one family
+  - conclusion depends on unreported assumption changes

@@ -1,0 +1,304 @@
+from __future__ import annotations
+
+import statistics
+from collections import defaultdict
+from typing import Any
+
+from .architecture_generator import build_baseline_candidate, generate_family_balanced_candidates
+from .architecture_language import parse_family_specs
+from .coordination_sim import run_coordination_sim
+from .reachability import precheck_reachability
+from .scoring import estimate_capex, estimate_complexity, score_candidate, throughput_regime_metrics
+from .trajectory_estimator import estimate_trajectory
+
+
+def evaluate_seed(
+    proof_point_cfg: dict[str, Any],
+    task_model_cfg: dict[str, Any],
+    families_cfg: dict[str, Any],
+    scoring_cfg: dict[str, Any],
+    cost_model_cfg: dict[str, Any],
+    seed: int,
+) -> dict[str, Any]:
+    benchmark_version = str(proof_point_cfg["benchmark_name"])
+    enabled_families = list(proof_point_cfg["architecture_families"])
+    family_specs = parse_family_specs(families_cfg, enabled_families)
+
+    candidates = generate_family_balanced_candidates(
+        family_specs=family_specs,
+        total_candidates=int(proof_point_cfg["search"]["total_candidates"]),
+        seed=seed,
+        benchmark_version=benchmark_version,
+    )
+    baseline_candidate = build_baseline_candidate(
+        baseline_cfg=proof_point_cfg["baseline"],
+        family_specs=family_specs,
+        seed=seed,
+        benchmark_version=benchmark_version,
+    )
+    candidates.append(baseline_candidate)
+
+    evaluated_rows: list[dict[str, Any]] = []
+    rejected_rows: list[dict[str, Any]] = []
+    candidate_count_per_family: dict[str, int] = defaultdict(int)
+    search_count_per_family: dict[str, int] = defaultdict(int)
+    feasible_count_per_family: dict[str, int] = defaultdict(int)
+    rejection_reason_counts_per_family: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    reachability_stage_counts_per_family: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    param_observations: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    throughput_target = float(scoring_cfg["primary_objective"]["throughput_target_fruit_per_s"])
+    nominal_baseline_record: dict[str, Any] | None = None
+
+    for candidate in candidates:
+        family = candidate["family"]
+        candidate_count_per_family[family] += 1
+        if candidate.get("source") == "search":
+            search_count_per_family[family] += 1
+        for param_name, value in candidate["parameters"].items():
+            param_observations[family][param_name].append(float(value))
+
+        reach = precheck_reachability(candidate, task_model_cfg)
+        reachability_stage_counts_per_family[family][reach.evaluation_stage] += 1
+        if not reach.feasible:
+            if candidate.get("source") == "baseline_nominal":
+                nominal_baseline_record = {
+                    "candidate": candidate,
+                    "feasible": False,
+                    "rejection_reason": reach.reason,
+                    "reachability_stage": reach.evaluation_stage,
+                    "envelope_score": reach.envelope_score,
+                }
+            rejection_reason_counts_per_family[family][reach.reason] += 1
+            rejected_rows.append(
+                {
+                    "candidate_id": candidate["candidate_id"],
+                    "family": family,
+                    "seed": seed,
+                    "benchmark_version": benchmark_version,
+                    "rejection_reason": reach.reason,
+                    "reachability_stage": reach.evaluation_stage,
+                    "envelope_score": reach.envelope_score,
+                }
+            )
+            continue
+
+        traj = estimate_trajectory(candidate, task_model_cfg, reach)
+        if not traj.feasible_flag:
+            if candidate.get("source") == "baseline_nominal":
+                nominal_baseline_record = {
+                    "candidate": candidate,
+                    "feasible": False,
+                    "rejection_reason": "trajectory_infeasible",
+                    "reachability_stage": reach.evaluation_stage,
+                    "envelope_score": reach.envelope_score,
+                }
+            rejection_reason_counts_per_family[family]["trajectory_infeasible"] += 1
+            rejected_rows.append(
+                {
+                    "candidate_id": candidate["candidate_id"],
+                    "family": family,
+                    "seed": seed,
+                    "benchmark_version": benchmark_version,
+                    "rejection_reason": "trajectory_infeasible",
+                    "reachability_stage": reach.evaluation_stage,
+                    "envelope_score": reach.envelope_score,
+                }
+            )
+            continue
+
+        coord = run_coordination_sim(candidate, task_model_cfg, traj.trajectory_time_s, seed)
+        capex = estimate_capex(candidate, cost_model_cfg)
+        complexity = estimate_complexity(
+            candidate,
+            mover_utilisation=coord.mover_utilisation,
+            waiting_time_s=coord.waiting_time_s,
+            cost_model_cfg=cost_model_cfg,
+        )
+        breakdown = score_candidate(
+            throughput=coord.throughput,
+            throughput_target=throughput_target,
+            capex=capex,
+            complexity=complexity,
+            conflicts=coord.conflict_penalty,
+            waiting_time_s=coord.waiting_time_s,
+            mover_utilisation=coord.mover_utilisation,
+            scoring_cfg=scoring_cfg,
+        )
+        regime_metrics = throughput_regime_metrics(coord.throughput, throughput_target)
+
+        evaluated_row = {
+            "candidate": candidate,
+            "metrics": {
+                "trajectory_time_s": traj.trajectory_time_s,
+                "energy_proxy": traj.energy_proxy,
+                "path_length_m": traj.path_length_m,
+                "trajectory_calibration_factor": traj.calibration_factor,
+                "throughput": coord.throughput,
+                "mover_utilisation": coord.mover_utilisation,
+                "waiting_time_s": coord.waiting_time_s,
+                "conflict_penalty": coord.conflict_penalty,
+                "queue_delay_s": coord.queue_delay_s,
+                "blocking_delay_s": coord.blocking_delay_s,
+                "interference_events": coord.interference_events,
+                "queue_event_fraction": coord.queue_event_fraction,
+                "blocking_event_fraction": coord.blocking_event_fraction,
+                "burst_arrival_fraction": coord.burst_arrival_fraction,
+                "place_congestion_delay_s": coord.place_congestion_delay_s,
+                "retry_delay_s": coord.retry_delay_s,
+                "retry_event_fraction": coord.retry_event_fraction,
+                "retry_events": coord.retry_events,
+                "skipped_tasks": coord.skipped_tasks,
+                "skipped_task_fraction": coord.skipped_task_fraction,
+                "reservation_delay_s": coord.reservation_delay_s,
+                "shared_zone_delay_s": coord.shared_zone_delay_s,
+                "corridor_delay_s": coord.corridor_delay_s,
+                "shared_zone_conflicts": coord.shared_zone_conflicts,
+                "corridor_conflicts": coord.corridor_conflicts,
+                "capex": breakdown.capex,
+                "complexity": breakdown.complexity,
+                "score_mode": breakdown.score_mode,
+                "score": breakdown.score,
+                "utility_score": breakdown.utility_score,
+                "throughput_reward": breakdown.throughput_reward,
+                "throughput_deficit_penalty": breakdown.throughput_deficit_penalty,
+                "capex_penalty": breakdown.capex_penalty,
+                "complexity_penalty": breakdown.complexity_penalty,
+                "conflict_penalty_component": breakdown.conflict_penalty_component,
+                "waiting_penalty": breakdown.waiting_penalty,
+                "utilisation_imbalance_penalty": breakdown.utilisation_imbalance_penalty,
+                "reachability_stage": reach.evaluation_stage,
+                "reachability_envelope_score": reach.envelope_score,
+                **regime_metrics,
+            },
+        }
+        evaluated_rows.append(evaluated_row)
+        if candidate.get("source") == "baseline_nominal":
+            nominal_baseline_record = {
+                "candidate": candidate,
+                "feasible": True,
+                "metrics": evaluated_row["metrics"],
+                "reachability_stage": reach.evaluation_stage,
+                "envelope_score": reach.envelope_score,
+            }
+        feasible_count_per_family[family] += 1
+
+    ranked = sorted(evaluated_rows, key=lambda row: row["metrics"]["score"], reverse=True)
+    per_family_best = _best_by_family(ranked)
+    baseline_best = _best_baseline(ranked, proof_point_cfg["baseline"]["family"])
+    nominal_baseline = _nominal_baseline(ranked)
+    global_best = ranked[0] if ranked else None
+    score_margin = _score_margin(global_best, baseline_best)
+    score_margin_nominal = _score_margin(global_best, nominal_baseline)
+
+    audit_payload = {
+        "candidate_count_per_family": dict(candidate_count_per_family),
+        "search_count_per_family": dict(search_count_per_family),
+        "feasible_count_per_family": dict(feasible_count_per_family),
+        "rejection_reason_counts_per_family": {
+            family: dict(reason_counts)
+            for family, reason_counts in rejection_reason_counts_per_family.items()
+        },
+        "reachability_stage_counts_per_family": {
+            family: dict(stage_counts)
+            for family, stage_counts in reachability_stage_counts_per_family.items()
+        },
+        "parameter_diversity_per_family": _parameter_diversity(param_observations),
+        "best_per_family": per_family_best,
+        "baseline_best_4_cartesian": baseline_best,
+        "baseline_nominal_4_cartesian": nominal_baseline_record,
+        "global_best": global_best,
+        "score_margin_vs_baseline": score_margin,
+        "score_margin_vs_nominal_baseline": score_margin_nominal,
+    }
+
+    return {
+        "seed": seed,
+        "generated_candidates": candidates,
+        "rejected_candidates": rejected_rows,
+        "ranked_results": ranked,
+        "family_coverage": dict(candidate_count_per_family),
+        "family_search_coverage": dict(search_count_per_family),
+        "auditor_inputs": audit_payload,
+    }
+
+
+def summarize_reproducibility(seed_results: list[dict[str, Any]]) -> dict[str, Any]:
+    winners = []
+    scores = []
+    margins = []
+    nominal_margins = []
+    for result in seed_results:
+        ranked = result["ranked_results"]
+        if ranked:
+            winners.append(ranked[0]["candidate"]["family"])
+            scores.append(float(ranked[0]["metrics"]["score"]))
+        margin = result["auditor_inputs"]["score_margin_vs_baseline"]
+        if margin is not None:
+            margins.append(float(margin))
+        nominal_margin = result["auditor_inputs"].get("score_margin_vs_nominal_baseline")
+        if nominal_margin is not None:
+            nominal_margins.append(float(nominal_margin))
+
+    winner_agreement = 0.0
+    if winners:
+        dominant = max(set(winners), key=winners.count)
+        winner_agreement = winners.count(dominant) / len(winners)
+
+    return {
+        "seed_count": len(seed_results),
+        "winner_family_agreement_fraction": round(winner_agreement, 6),
+        "top_score_mean": round(statistics.mean(scores), 6) if scores else None,
+        "top_score_stddev": round(statistics.pstdev(scores), 6) if len(scores) > 1 else 0.0,
+        "score_margin_vs_baseline_mean": round(statistics.mean(margins), 6) if margins else None,
+        "score_margin_vs_nominal_baseline_mean": round(statistics.mean(nominal_margins), 6)
+        if nominal_margins
+        else None,
+    }
+
+
+def _best_by_family(ranked: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    by_family: dict[str, dict[str, Any]] = {}
+    for row in ranked:
+        family = row["candidate"]["family"]
+        if family not in by_family:
+            by_family[family] = row
+    return by_family
+
+
+def _best_baseline(ranked: list[dict[str, Any]], baseline_family: str) -> dict[str, Any] | None:
+    baseline_rows = [row for row in ranked if row["candidate"]["family"] == baseline_family]
+    if not baseline_rows:
+        return None
+    return baseline_rows[0]
+
+
+def _nominal_baseline(ranked: list[dict[str, Any]]) -> dict[str, Any] | None:
+    for row in ranked:
+        if row["candidate"].get("source") == "baseline_nominal":
+            return row
+    return None
+
+
+def _score_margin(
+    global_best: dict[str, Any] | None, baseline_best: dict[str, Any] | None
+) -> float | None:
+    if not global_best or not baseline_best:
+        return None
+    return round(
+        float(global_best["metrics"]["score"]) - float(baseline_best["metrics"]["score"]), 6
+    )
+
+
+def _parameter_diversity(obs: dict[str, dict[str, list[float]]]) -> dict[str, dict[str, dict[str, float]]]:
+    out: dict[str, dict[str, dict[str, float]]] = {}
+    for family, params in obs.items():
+        out[family] = {}
+        for param_name, values in params.items():
+            if not values:
+                continue
+            out[family][param_name] = {
+                "min": round(min(values), 6),
+                "max": round(max(values), 6),
+                "mean": round(statistics.mean(values), 6),
+            }
+    return out

@@ -1,0 +1,50 @@
+object_type: fruit_like_spheres
+diameter_mm: [70, 100]
+mass_g: [150, 300]
+
+pick_region_m: [1.2, 0.8, 0.3]
+place_region_m: [0.4, 0.8, 0.2]
+footprint_limit_m: [1.8, 1.2]
+height_limit_m: 1.8
+
+task_type: pick_transport_place
+throughput_target_fruit_per_s: 8.0
+evaluation_horizon_s: 30.0
+arrival_process:
+  type: deterministic_rate
+  rate_fruit_per_s: 8.0
+
+max_effector_velocity_m_per_s: 3.0
+max_effector_acceleration_m_per_s2: 12.0
+bruising_sensitive: true
+
+handling_variability:
+  settle_time_s: [0.08, 0.18]
+  arrival_jitter_fraction: 0.08
+  service_time_jitter_fraction: 0.1
+  diameter_velocity_sensitivity: 0.18
+  mass_acceleration_sensitivity: 0.12
+  bruising_speed_scale: 0.9
+
+source_flow:
+  burst_probability: 0.08
+  burst_length_tasks: [2, 4]
+  burst_interval_scale: [0.45, 0.75]
+  recovery_interval_scale: [1.15, 1.4]
+
+place_congestion:
+  enabled: true
+  lane_count: 3
+  local_delay_s: [0.03, 0.08]
+  occupancy_window_s: 0.25
+  same_lane_penalty_s: [0.05, 0.14]
+  cross_lane_spill_probability: 0.06
+
+failure_handling:
+  grasp_failure_probability: 0.03
+  diameter_failure_sensitivity: 0.08
+  mass_failure_sensitivity: 0.06
+  retry_service_fraction: 0.55
+  max_retries: 1
+  skip_after_failure_probability: 0.35
+  regrasp_settle_time_s: [0.04, 0.09]

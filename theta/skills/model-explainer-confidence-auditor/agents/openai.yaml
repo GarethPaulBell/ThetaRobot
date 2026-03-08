@@ -1,0 +1,4 @@
+interface:
+  display_name: "Model Explainer / Confidence Auditor"
+  short_description: "Explain Theta models and benchmark confidence"
+  default_prompt: "Use $model-explainer-confidence-auditor to audit what the Theta benchmark models actually do and how much confidence to place in them."

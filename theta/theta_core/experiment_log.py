@@ -1,0 +1,295 @@
+from __future__ import annotations
+
+import csv
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+
+def utc_run_id() -> str:
+    return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+
+
+def save_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    wrapped = {"saved_at_utc": datetime.now(UTC).isoformat(), **payload}
+    path.write_text(json.dumps(wrapped, indent=2), encoding="utf-8")
+
+
+def write_leaderboard_csv(path: Path, ranked_rows: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = [
+        "rank",
+        "candidate_id",
+        "family",
+        "seed",
+        "throughput",
+        "capex",
+        "complexity",
+        "conflict_penalty",
+        "score",
+        "utility_score",
+    ]
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        for idx, row in enumerate(ranked_rows, start=1):
+            c = row["candidate"]
+            m = row["metrics"]
+            writer.writerow(
+                {
+                    "rank": idx,
+                    "candidate_id": c["candidate_id"],
+                    "family": c["family"],
+                    "seed": c["seed"],
+                    "throughput": m["throughput"],
+                    "capex": m["capex"],
+                    "complexity": m["complexity"],
+                    "conflict_penalty": m["conflict_penalty"],
+                    "score": m["score"],
+                    "utility_score": m["utility_score"],
+                }
+            )
+
+
+def write_markdown_report(
+    path: Path,
+    benchmark_name: str,
+    run_id: str,
+    seed_results: list[dict[str, Any]],
+    reproducibility: dict[str, Any],
+    baseline_family: str,
+    baseline_best: dict[str, Any] | None,
+    baseline_nominal: dict[str, Any] | None,
+    sensitivity_summary: dict[str, Any] | None,
+    feasibility_summary: dict[str, Any] | None,
+    regime_summary: dict[str, Any] | None,
+    flow_realism_summary: dict[str, Any] | None,
+    contested_regime_summary: dict[str, Any] | None,
+    coordination_summary: dict[str, Any] | None,
+    verdict_summary: dict[str, Any] | None,
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    global_rows = _global_leaderboard(seed_results)[:15]
+    top_per_family = _top_per_family(seed_results)
+    coverage = _coverage(seed_results)
+    lines: list[str] = []
+    lines.append(f"# Theta Benchmark Report ({benchmark_name})")
+    lines.append("")
+    lines.append(f"- Run ID: `{run_id}`")
+    lines.append(f"- Seeds: `{[result['seed'] for result in seed_results]}`")
+    lines.append("")
+    lines.append("## Reproducibility")
+    lines.append("")
+    for key, value in reproducibility.items():
+        lines.append(f"- {key}: `{value}`")
+    lines.append("")
+    if verdict_summary:
+        lines.append("## Benchmark Verdict")
+        lines.append("")
+        lines.append(f"- label: `{verdict_summary.get('label')}`")
+        for reason in verdict_summary.get("reasons", []):
+            lines.append(f"- reason: `{reason}`")
+        lines.append("")
+    if regime_summary:
+        lines.append("## Regime Summary")
+        lines.append("")
+        lines.append(f"- label: `{regime_summary.get('regime_label')}`")
+        lines.append(f"- target_fruit_per_s: `{regime_summary.get('target_fruit_per_s')}`")
+        lines.append(
+            f"- winner_attainment_fraction: `{regime_summary.get('winner_attainment_fraction')}`"
+        )
+        lines.append(
+            f"- top10_attainment_fraction_mean: `{regime_summary.get('top10_attainment_fraction_mean')}`"
+        )
+        lines.append("")
+    if flow_realism_summary:
+        lines.append("## Flow Realism Summary")
+        lines.append("")
+        lines.append(
+            f"- winner_burst_arrival_fraction: `{flow_realism_summary.get('winner_burst_arrival_fraction')}`"
+        )
+        lines.append(
+            f"- winner_place_congestion_delay_s: `{flow_realism_summary.get('winner_place_congestion_delay_s')}`"
+        )
+        lines.append(
+            f"- winner_retry_event_fraction: `{flow_realism_summary.get('winner_retry_event_fraction')}`"
+        )
+        lines.append(
+            f"- winner_skipped_task_fraction: `{flow_realism_summary.get('winner_skipped_task_fraction')}`"
+        )
+        lines.append(
+            f"- top10_place_congestion_delay_s_mean: `{flow_realism_summary.get('top10_place_congestion_delay_s_mean')}`"
+        )
+        lines.append(
+            f"- top10_retry_event_fraction_mean: `{flow_realism_summary.get('top10_retry_event_fraction_mean')}`"
+        )
+        lines.append(
+            f"- top10_skipped_task_fraction_mean: `{flow_realism_summary.get('top10_skipped_task_fraction_mean')}`"
+        )
+        lines.append("")
+    if coordination_summary:
+        lines.append("## Coordination Summary")
+        lines.append("")
+        lines.append(
+            f"- winner_reservation_delay_s: `{coordination_summary.get('winner_reservation_delay_s')}`"
+        )
+        lines.append(
+            f"- winner_shared_zone_delay_s: `{coordination_summary.get('winner_shared_zone_delay_s')}`"
+        )
+        lines.append(
+            f"- winner_corridor_delay_s: `{coordination_summary.get('winner_corridor_delay_s')}`"
+        )
+        lines.append(
+            f"- winner_shared_zone_conflicts: `{coordination_summary.get('winner_shared_zone_conflicts')}`"
+        )
+        lines.append(
+            f"- winner_corridor_conflicts: `{coordination_summary.get('winner_corridor_conflicts')}`"
+        )
+        lines.append(
+            f"- top10_reservation_delay_s_mean: `{coordination_summary.get('top10_reservation_delay_s_mean')}`"
+        )
+        lines.append(
+            f"- top10_corridor_conflicts_mean: `{coordination_summary.get('top10_corridor_conflicts_mean')}`"
+        )
+        lines.append("")
+    if contested_regime_summary:
+        lines.append("## Contested Regime Lens")
+        lines.append("")
+        lines.append(f"- available: `{contested_regime_summary.get('available')}`")
+        lines.append(
+            f"- derived_target_fruit_per_s: `{contested_regime_summary.get('derived_target_fruit_per_s')}`"
+        )
+        lines.append(
+            f"- dominant_winner_family: `{contested_regime_summary.get('dominant_winner_family')}`"
+        )
+        lines.append(f"- regime_label: `{contested_regime_summary.get('regime_label')}`")
+        lines.append(
+            f"- score_margin_vs_nominal_baseline_mean: `{contested_regime_summary.get('score_margin_vs_nominal_baseline_mean')}`"
+        )
+        lines.append("")
+    lines.append("## Global Leaderboard (Top 15)")
+    lines.append("")
+    lines.extend(
+        [
+            "| Rank | Candidate | Family | Seed | Throughput | CapEx | Complexity | Conflicts | Score |",
+            "|---|---|---|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for idx, row in enumerate(global_rows, start=1):
+        c = row["candidate"]
+        m = row["metrics"]
+        lines.append(
+            f"| {idx} | {c['candidate_id']} | {c['family']} | {c['seed']} | "
+            f"{m['throughput']:.4f} | {m['capex']:.1f} | {m['complexity']:.3f} | "
+            f"{m['conflict_penalty']:.4f} | {m['score']:.4f} |"
+        )
+    lines.append("")
+    lines.append("## Top Candidate Per Family")
+    lines.append("")
+    for family, row in top_per_family.items():
+        c = row["candidate"]
+        m = row["metrics"]
+        lines.append(
+            f"- `{family}`: `{c['candidate_id']}` "
+            f"(score `{m['score']:.4f}`, throughput `{m['throughput']:.4f}`, CapEx `{m['capex']:.1f}`)"
+        )
+    lines.append("")
+    lines.append("## Baseline Comparison")
+    lines.append("")
+    if baseline_best:
+        b = baseline_best["metrics"]
+        lines.append(
+            f"- Best searched `{baseline_family}`: score `{b['score']:.4f}`, "
+            f"throughput `{b['throughput']:.4f}`, CapEx `{b['capex']:.1f}`"
+        )
+        if global_rows:
+            margin = global_rows[0]["metrics"]["score"] - b["score"]
+            lines.append(f"- Score margin vs global winner: `{margin:.4f}`")
+    else:
+        lines.append(f"- No searched candidate found for baseline family `{baseline_family}`")
+    if baseline_nominal:
+        if baseline_nominal.get("feasible", False) and "metrics" in baseline_nominal:
+            b = baseline_nominal["metrics"]
+            lines.append(
+                f"- Nominal `{baseline_family}` baseline: score `{b['score']:.4f}`, "
+                f"throughput `{b['throughput']:.4f}`, CapEx `{b['capex']:.1f}`"
+            )
+            if global_rows:
+                margin = global_rows[0]["metrics"]["score"] - b["score"]
+                lines.append(f"- Score margin vs nominal baseline: `{margin:.4f}`")
+        else:
+            reason = baseline_nominal.get("rejection_reason", "unknown")
+            lines.append(
+                f"- Nominal `{baseline_family}` baseline: `infeasible` "
+                f"(rejection reason `{reason}`)"
+            )
+    lines.append("")
+    if sensitivity_summary:
+        lines.append("## Sensitivity Summary")
+        lines.append("")
+        lines.append(f"- Base winner family: `{sensitivity_summary.get('base_winner_family')}`")
+        lines.append(f"- Base regime label: `{sensitivity_summary.get('base_regime_label')}`")
+        changed = sensitivity_summary.get("winner_changed_scenarios", [])
+        lines.append(f"- Winner changed scenarios: `{changed}`")
+        for scenario in sensitivity_summary.get("scenarios", [])[:5]:
+            lines.append(
+                f"- `{scenario['name']}`: winner `{scenario.get('dominant_winner_family')}`, "
+                f"agreement `{scenario.get('winner_family_agreement_fraction')}`, "
+                f"regime `{scenario.get('regime_label')}`, "
+                f"margin vs nominal baseline `{scenario.get('score_margin_vs_nominal_baseline_mean')}`"
+            )
+        lines.append("")
+    if feasibility_summary:
+        lines.append("## Feasibility Summary")
+        lines.append("")
+        for family, fraction in sorted(feasibility_summary.get("feasible_fraction_per_family", {}).items()):
+            count = feasibility_summary.get("feasible_count_per_family", {}).get(family)
+            total = feasibility_summary.get("generated_count_per_family", {}).get(family)
+            second_stage_pass = feasibility_summary.get("second_stage_pass_count_per_family", {}).get(family, 0)
+            second_stage_reject = feasibility_summary.get("second_stage_reject_count_per_family", {}).get(family, 0)
+            lines.append(
+                f"- `{family}`: feasible `{count}` / `{total}` "
+                f"(fraction `{fraction}`, second-stage pass `{second_stage_pass}`, "
+                f"second-stage reject `{second_stage_reject}`)"
+            )
+        lines.append(
+            f"- max feasible fraction gap: `{feasibility_summary.get('max_feasible_fraction_gap')}`"
+        )
+        for family, reason_counts in sorted(
+            feasibility_summary.get("rejection_reason_counts_per_family", {}).items()
+        ):
+            reason_text = ", ".join(f"{reason}={count}" for reason, count in sorted(reason_counts.items()))
+            lines.append(f"- `{family}` rejection reasons: `{reason_text}`")
+        lines.append("")
+    lines.append("## Family Coverage")
+    lines.append("")
+    for family, count in sorted(coverage.items()):
+        lines.append(f"- `{family}`: `{count}` candidates")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _global_leaderboard(seed_results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for result in seed_results:
+        rows.extend(result["ranked_results"])
+    return sorted(rows, key=lambda x: x["metrics"]["score"], reverse=True)
+
+
+def _top_per_family(seed_results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    leaderboard = _global_leaderboard(seed_results)
+    out: dict[str, dict[str, Any]] = {}
+    for row in leaderboard:
+        family = row["candidate"]["family"]
+        if family not in out:
+            out[family] = row
+    return out
+
+
+def _coverage(seed_results: list[dict[str, Any]]) -> dict[str, int]:
+    coverage: dict[str, int] = {}
+    for result in seed_results:
+        for family, count in result["family_search_coverage"].items():
+            coverage[family] = coverage.get(family, 0) + int(count)
+    return coverage
