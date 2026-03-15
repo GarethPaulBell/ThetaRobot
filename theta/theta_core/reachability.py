@@ -2,11 +2,15 @@ from dataclasses import dataclass
 import math
 from typing import Any
 
+from benchmark.architecture_types import instantiate_candidate_machine_runtime
+
 from .candidate_geometry import (
     estimate_family_footprint,
     packaging_reason,
     workspace_envelope_assessment,
 )
+from .runtime_types import ActuatorRuntime, MachineRuntime, TaskInstance, WorkspaceState
+from .task_sampler import native_feasibility_settings, sample_feasibility_tasks
 
 
 @dataclass(frozen=True)
@@ -28,6 +32,10 @@ class ReachabilityResult:
 
 
 def precheck_reachability(candidate: dict[str, Any], task_model: dict[str, Any]) -> ReachabilityResult:
+    native_result = _native_task_precheck(candidate, task_model)
+    if native_result is not None:
+        return native_result
+
     geometry_result = _geometry_backed_precheck(candidate, task_model)
     if geometry_result is not None:
         return geometry_result
@@ -216,6 +224,277 @@ def precheck_reachability(candidate: dict[str, Any], task_model: dict[str, Any])
         None,
         None,
         "proxy_backed",
+    )
+
+
+@dataclass(frozen=True)
+class NativeTaskAggregate:
+    source_access_ratio: float
+    destination_access_ratio: float
+    corridor_overlap_ratio: float
+    task_feasible_fraction: float
+    envelope_score: float
+
+
+def _native_task_precheck(candidate: dict[str, Any], task_model: dict[str, Any]) -> ReachabilityResult | None:
+    """Run the Stage 6 native task-conditioned reachability pass.
+
+    This path is intentionally lightweight. It samples a small deterministic
+    grid of literal pick/place points, evaluates access against runtime-backed
+    actuator bounds, and preserves the existing ReachabilityResult contract so
+    the rest of the benchmark stack does not need to change shape.
+    """
+
+    if not isinstance(candidate.get("machine_genotype"), dict):
+        return None
+
+    try:
+        runtime = instantiate_candidate_machine_runtime(candidate)
+    except ValueError:
+        # If a genotype-backed candidate cannot be instantiated into the Phase 5
+        # runtime contract, fall back to the older geometry screen rather than
+        # crashing the benchmark precheck.
+        return None
+
+    settings = native_feasibility_settings(task_model)
+    tasks = sample_feasibility_tasks(task_model, runtime.workspace)
+    if not tasks:
+        return None
+
+    reach_x, reach_y, reach_z = _runtime_reach_spans(runtime)
+    footprint_x, footprint_y = _runtime_machine_footprint(runtime, candidate)
+    aggregate = _evaluate_native_task_feasibility(
+        machine=runtime,
+        tasks=tasks,
+        settings=settings,
+    )
+    return _native_task_result(
+        aggregate=aggregate,
+        candidate=candidate,
+        task_model=task_model,
+        reach_x=reach_x,
+        reach_y=reach_y,
+        reach_z=reach_z,
+        footprint_x=footprint_x,
+        footprint_y=footprint_y,
+        settings=settings,
+    )
+
+
+def _evaluate_native_task_feasibility(
+    *,
+    machine: MachineRuntime,
+    tasks: tuple[TaskInstance, ...],
+    settings: dict[str, float | int],
+) -> NativeTaskAggregate:
+    """Aggregate cheap task-conditioned feasibility over a deterministic task set.
+
+    The evaluator is deliberately conservative about hand-off feasibility:
+    a task only counts as feasible if the pick set and place set share an
+    actuator or are connected by the declared machine overlap graph.
+    """
+
+    source_hits = 0
+    destination_hits = 0
+    corridor_hits = 0
+    task_hits = 0
+
+    for task in tasks:
+        pick_actuators = {
+            actuator.actuator_id
+            for actuator in machine.actuators
+            if _runtime_actuator_can_access_point(actuator, task.pick_point, settings)
+        }
+        place_actuators = {
+            actuator.actuator_id
+            for actuator in machine.actuators
+            if _runtime_actuator_can_access_point(actuator, task.place_point, settings)
+        }
+
+        if pick_actuators:
+            source_hits += 1
+        if place_actuators:
+            destination_hits += 1
+
+        corridor_ok = _runtime_machine_can_support_transfer(machine, task, settings)
+        if corridor_ok:
+            corridor_hits += 1
+
+        if pick_actuators and place_actuators and corridor_ok and _runtime_transfer_path_exists(
+            machine,
+            pick_actuators,
+            place_actuators,
+        ):
+            task_hits += 1
+
+    task_count = max(1, len(tasks))
+    source_ratio = source_hits / task_count
+    destination_ratio = destination_hits / task_count
+    corridor_ratio = corridor_hits / task_count
+    task_ratio = task_hits / task_count
+    envelope_score = (
+        0.3 * source_ratio
+        + 0.3 * destination_ratio
+        + 0.2 * corridor_ratio
+        + 0.2 * task_ratio
+    )
+    return NativeTaskAggregate(
+        source_access_ratio=round(source_ratio, 6),
+        destination_access_ratio=round(destination_ratio, 6),
+        corridor_overlap_ratio=round(corridor_ratio, 6),
+        task_feasible_fraction=round(task_ratio, 6),
+        envelope_score=round(envelope_score, 6),
+    )
+
+
+def _native_task_result(
+    *,
+    aggregate: NativeTaskAggregate,
+    candidate: dict[str, Any],
+    task_model: dict[str, Any],
+    reach_x: float,
+    reach_y: float,
+    reach_z: float,
+    footprint_x: float,
+    footprint_y: float,
+    settings: dict[str, float | int],
+) -> ReachabilityResult:
+    """Translate Stage 6 native diagnostics into the stable benchmark result."""
+
+    pick_x, pick_y, pick_z = task_model["pick_region_m"]
+    place_x, place_y, place_z = task_model["place_region_m"]
+    need_x = max(float(pick_x), float(place_x))
+    need_y = max(float(pick_y), float(place_y))
+    need_z = max(float(pick_z), float(place_z))
+
+    packaging_loss_ratio = max(
+        0.0,
+        1.0 - min(1.0, (need_x * need_y) / max(0.1, footprint_x * footprint_y)),
+    )
+    if reach_x < need_x:
+        return _native_reject(
+            reason="insufficient_x_reach",
+            aggregate=aggregate,
+            reach_x=reach_x,
+            reach_y=reach_y,
+            reach_z=reach_z,
+            footprint_x=footprint_x,
+            footprint_y=footprint_y,
+            packaging_loss_ratio=packaging_loss_ratio,
+        )
+    if reach_y < need_y:
+        return _native_reject(
+            reason="insufficient_y_reach",
+            aggregate=aggregate,
+            reach_x=reach_x,
+            reach_y=reach_y,
+            reach_z=reach_z,
+            footprint_x=footprint_x,
+            footprint_y=footprint_y,
+            packaging_loss_ratio=packaging_loss_ratio,
+        )
+    if reach_z < need_z:
+        return _native_reject(
+            reason="insufficient_z_reach",
+            aggregate=aggregate,
+            reach_x=reach_x,
+            reach_y=reach_y,
+            reach_z=reach_z,
+            footprint_x=footprint_x,
+            footprint_y=footprint_y,
+            packaging_loss_ratio=packaging_loss_ratio,
+        )
+
+    footprint_limit_x, footprint_limit_y = task_model["footprint_limit_m"]
+    if footprint_x > float(footprint_limit_x) * 1.18 or footprint_y > float(footprint_limit_y) * 1.18:
+        return _native_reject(
+            reason="footprint_exceeds_limit",
+            aggregate=aggregate,
+            reach_x=reach_x,
+            reach_y=reach_y,
+            reach_z=reach_z,
+            footprint_x=footprint_x,
+            footprint_y=footprint_y,
+            packaging_loss_ratio=packaging_loss_ratio,
+        )
+    if aggregate.source_access_ratio < float(settings["min_source_access_fraction"]):
+        return _native_reject(
+            reason="insufficient_source_access",
+            aggregate=aggregate,
+            reach_x=reach_x,
+            reach_y=reach_y,
+            reach_z=reach_z,
+            footprint_x=footprint_x,
+            footprint_y=footprint_y,
+            packaging_loss_ratio=packaging_loss_ratio,
+        )
+    if aggregate.destination_access_ratio < float(settings["min_destination_access_fraction"]):
+        return _native_reject(
+            reason="insufficient_destination_access",
+            aggregate=aggregate,
+            reach_x=reach_x,
+            reach_y=reach_y,
+            reach_z=reach_z,
+            footprint_x=footprint_x,
+            footprint_y=footprint_y,
+            packaging_loss_ratio=packaging_loss_ratio,
+        )
+    if aggregate.task_feasible_fraction < float(settings["min_task_feasible_fraction"]):
+        return _native_reject(
+            reason="insufficient_task_feasibility",
+            aggregate=aggregate,
+            reach_x=reach_x,
+            reach_y=reach_y,
+            reach_z=reach_z,
+            footprint_x=footprint_x,
+            footprint_y=footprint_y,
+            packaging_loss_ratio=packaging_loss_ratio,
+        )
+
+    return ReachabilityResult(
+        True,
+        "ok",
+        round(reach_x, 6),
+        round(reach_y, 6),
+        round(reach_z, 6),
+        round(footprint_x, 6),
+        round(footprint_y, 6),
+        "task_native_pass",
+        aggregate.envelope_score,
+        aggregate.source_access_ratio,
+        aggregate.destination_access_ratio,
+        aggregate.corridor_overlap_ratio,
+        round(packaging_loss_ratio, 6),
+        "task_native",
+    )
+
+
+def _native_reject(
+    *,
+    reason: str,
+    aggregate: NativeTaskAggregate,
+    reach_x: float,
+    reach_y: float,
+    reach_z: float,
+    footprint_x: float,
+    footprint_y: float,
+    packaging_loss_ratio: float,
+) -> ReachabilityResult:
+    return ReachabilityResult(
+        False,
+        reason,
+        round(reach_x, 6),
+        round(reach_y, 6),
+        round(reach_z, 6),
+        round(footprint_x, 6),
+        round(footprint_y, 6),
+        "task_native_reject",
+        aggregate.envelope_score,
+        aggregate.source_access_ratio,
+        aggregate.destination_access_ratio,
+        aggregate.corridor_overlap_ratio,
+        round(packaging_loss_ratio, 6),
+        "task_native",
     )
 
 
@@ -444,6 +723,141 @@ def _optional_float(value: Any) -> float | None:
     if value is None:
         return None
     return float(value)
+
+
+def _runtime_reach_spans(machine: MachineRuntime) -> tuple[float, float, float]:
+    bounds = [_runtime_actuator_bounds(actuator, machine.workspace) for actuator in machine.actuators]
+    if not bounds:
+        return (0.0, 0.0, 0.0)
+    return (
+        max(bound["x_max"] for bound in bounds) - min(bound["x_min"] for bound in bounds),
+        max(bound["y_max"] for bound in bounds) - min(bound["y_min"] for bound in bounds),
+        max(bound["z_max"] for bound in bounds) - min(bound["z_min"] for bound in bounds),
+    )
+
+
+def _runtime_machine_footprint(machine: MachineRuntime, candidate: dict[str, Any]) -> tuple[float, float]:
+    # Workspace span describes the operational lane envelope, not necessarily
+    # the installed machine footprint. For Stage 6 we preserve literal geometry
+    # for access checks but clamp footprint to the smaller of geometry-derived
+    # and legacy support-structure estimates so long-lane gantries are not
+    # rejected solely because their reachable envelope spans the aisle.
+    geometry = candidate.get("machine_geometry")
+    proxy_footprint = estimate_family_footprint(candidate)
+    if isinstance(geometry, dict):
+        literal_footprint = _geometry_machine_footprint(candidate, geometry)
+        return (
+            round(min(literal_footprint[0], proxy_footprint[0]), 6),
+            round(min(literal_footprint[1], proxy_footprint[1]), 6),
+        )
+
+    span = machine.workspace.span_m
+    rail_spans = [_runtime_rail_span_x(actuator) for actuator in machine.actuators]
+    literal = (round(max(rail_spans) + 0.08, 6), round(span[1], 6)) if any(span_x > 0.0 for span_x in rail_spans) else (round(span[0], 6), round(span[1], 6))
+    return (
+        round(min(literal[0], proxy_footprint[0]), 6),
+        round(min(literal[1], proxy_footprint[1]), 6),
+    )
+
+
+def _runtime_actuator_can_access_point(
+    actuator: ActuatorRuntime,
+    point: tuple[float, float, float],
+    settings: dict[str, float | int],
+) -> bool:
+    bounds = _runtime_actuator_bounds(actuator, None)
+    pickup = actuator.metadata.get("end_effector", {}).get("pickup_envelope", {})
+    pickup_radius = float(pickup.get("radius", pickup.get("radius_m", pickup.get("z_depth", 0.0)) or 0.0))
+    margin = float(settings["clearance_margin_m"]) + pickup_radius
+    return _point_within_bounds(list(point), margin, bounds)
+
+
+def _runtime_machine_can_support_transfer(
+    machine: MachineRuntime,
+    task: TaskInstance,
+    settings: dict[str, float | int],
+) -> bool:
+    reach_x, reach_y, reach_z = _runtime_reach_spans(machine)
+    corridor_margin = float(settings["corridor_margin_m"])
+    transfer_x = abs(float(task.place_point[0]) - float(task.pick_point[0]))
+    transfer_y = abs(float(task.place_point[1]) - float(task.pick_point[1]))
+    transfer_z = abs(float(task.place_point[2]) - float(task.pick_point[2]))
+    return (
+        transfer_x <= reach_x + corridor_margin
+        and transfer_y <= reach_y + corridor_margin
+        and transfer_z <= reach_z + corridor_margin
+    )
+
+
+def _runtime_transfer_path_exists(
+    machine: MachineRuntime,
+    pick_actuators: set[str],
+    place_actuators: set[str],
+) -> bool:
+    if pick_actuators & place_actuators:
+        return True
+    if machine.coordination_mode != "shared_zone":
+        return False
+    overlap_edges = {
+        (left, right)
+        for left, right in machine.overlap_graph
+    }
+    for left in pick_actuators:
+        for right in place_actuators:
+            if (left, right) in overlap_edges or (right, left) in overlap_edges:
+                return True
+    return False
+
+
+def _runtime_actuator_bounds(
+    actuator: ActuatorRuntime,
+    workspace: WorkspaceState | None,
+) -> dict[str, float]:
+    anchor_params = actuator.metadata.get("anchor_params", {})
+    morphology_params = actuator.metadata.get("morphology_params", {})
+    fallback = {
+        "x_min": float(workspace.bounds_min[0]) if workspace else 0.0,
+        "x_max": float(workspace.bounds_max[0]) if workspace else max(0.1, actuator.geometry.morphology.spine_length_m),
+        "y_min": float(workspace.bounds_min[1]) if workspace else -actuator.geometry.morphology.spine_length_m,
+        "y_max": float(workspace.bounds_max[1]) if workspace else actuator.geometry.morphology.spine_length_m,
+        "z_min": float(workspace.bounds_min[2]) if workspace else 0.0,
+        "z_max": float(workspace.bounds_max[2]) if workspace else actuator.geometry.morphology.spine_length_m,
+    }
+    lightweight = {
+        "anchor_type": actuator.anchor_type,
+        "morphology_family": actuator.geometry.morphology_family,
+        "reach_length_m": float(actuator.geometry.morphology.spine_length_m),
+        "travel_x_m": _optional_float(morphology_params.get("travel_x_m")),
+        "travel_y_m": _optional_float(morphology_params.get("travel_y_m")),
+        "travel_z_m": _optional_float(
+            morphology_params.get("travel_z_m", morphology_params.get("z_lift_m"))
+        ),
+        "stroke_angle_deg": _optional_float(morphology_params.get("stroke_angle_deg")),
+        "mount_pt": _metadata_vector3(anchor_params.get("mount_pt")),
+        "start_pt": _metadata_vector3(anchor_params.get("start_pt")),
+        "end_pt": _metadata_vector3(anchor_params.get("end_pt")),
+        "anchor_x_m": _optional_float(anchor_params.get("anchor_x_m")),
+        "anchor_y_m": _optional_float(anchor_params.get("anchor_y_m")),
+        "rail_travel_x_m": _optional_float(anchor_params.get("rail_travel_x_m")),
+    }
+    return _single_actuator_bounds(lightweight, fallback)
+
+
+def _runtime_rail_span_x(actuator: ActuatorRuntime) -> float:
+    anchor_params = actuator.metadata.get("anchor_params", {})
+    return _rail_span_x(
+        {
+            "start_pt": _metadata_vector3(anchor_params.get("start_pt")),
+            "end_pt": _metadata_vector3(anchor_params.get("end_pt")),
+            "rail_travel_x_m": _optional_float(anchor_params.get("rail_travel_x_m")),
+        }
+    )
+
+
+def _metadata_vector3(value: Any) -> list[float] | None:
+    if isinstance(value, list) and len(value) == 3:
+        return [float(value[0]), float(value[1]), float(value[2])]
+    return None
 
 
 def _compute_axis_reach(axis_cfg: dict[str, Any] | None, params: dict[str, Any]) -> float:

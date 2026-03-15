@@ -11,7 +11,7 @@ if str(REPO_ROOT) not in sys.path:
 
 
 class ReachabilityGeometryTests(unittest.TestCase):
-    def test_geometry_backed_rod_candidates_pass_feasibility(self) -> None:
+    def test_task_native_rod_candidates_pass_feasibility(self) -> None:
         from benchmark.architecture_types import instantiate_machine_candidates, load_machine_genotypes
         from theta_core.reachability import precheck_reachability
 
@@ -30,8 +30,28 @@ class ReachabilityGeometryTests(unittest.TestCase):
         }
         self.assertTrue(results["baseline_rod_link_array"].feasible)
         self.assertTrue(results["rod_fixedpoint_widearc"].feasible)
-        self.assertEqual(results["baseline_rod_link_array"].model_kind, "geometry_backed")
-        self.assertEqual(results["rod_fixedpoint_widearc"].model_kind, "geometry_backed")
+        self.assertEqual(results["baseline_rod_link_array"].model_kind, "task_native")
+        self.assertEqual(results["rod_fixedpoint_widearc"].model_kind, "task_native")
+        self.assertGreaterEqual(results["baseline_rod_link_array"].source_access_ratio or 0.0, 0.75)
+        self.assertGreaterEqual(results["rod_fixedpoint_widearc"].destination_access_ratio or 0.0, 0.75)
+        self.assertEqual(results["baseline_rod_link_array"].evaluation_stage, "task_native_pass")
+
+    def test_task_native_gantry_candidate_passes_feasibility(self) -> None:
+        from benchmark.architecture_types import instantiate_machine_candidates, load_machine_genotypes
+        from theta_core.reachability import precheck_reachability
+
+        task_model = yaml.safe_load((REPO_ROOT / "benchmark" / "task_model.yaml").read_text(encoding="utf-8"))
+        task_model["architecture_genotypes"]["enabled_ids"] = [
+            "gantry_dense_heads",
+        ]
+        families_cfg = yaml.safe_load((REPO_ROOT / "benchmark" / "families.yaml").read_text(encoding="utf-8"))
+        records = load_machine_genotypes(REPO_ROOT, task_model, families_cfg)
+        candidate = instantiate_machine_candidates(records, families_cfg, seed=11, benchmark_version="test")[0]
+
+        result = precheck_reachability(candidate, task_model)
+        self.assertTrue(result.feasible)
+        self.assertEqual(result.model_kind, "task_native")
+        self.assertEqual(result.evaluation_stage, "task_native_pass")
 
     def test_proxy_backed_candidate_still_uses_legacy_fallback(self) -> None:
         from theta_core.reachability import precheck_reachability

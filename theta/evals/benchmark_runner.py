@@ -415,6 +415,21 @@ def _validate_task_model(task_model: dict[str, Any]) -> None:
             ],
             "task_model.architecture_genotypes.outer_loop_objective",
         )
+    native_feasibility = task_model.get("native_feasibility")
+    if native_feasibility is not None:
+        _require_fields(
+            native_feasibility,
+            [
+                "samples_per_axis",
+                "max_tasks",
+                "min_task_feasible_fraction",
+                "min_source_access_fraction",
+                "min_destination_access_fraction",
+                "clearance_margin_m",
+                "corridor_margin_m",
+            ],
+            "task_model.native_feasibility",
+        )
 
 
 def _validate_cost_model(cost_model: dict[str, Any]) -> None:
@@ -663,19 +678,26 @@ def _catalog_coverage_summary(
 
     unique_feasible_ids: dict[str, set[str]] = {}
     geometry_backed_feasible_ids: dict[str, set[str]] = {}
+    task_native_feasible_ids: dict[str, set[str]] = {}
     for result in seed_results:
         for row in result.get("ranked_results", []):
             family = str(row["candidate"]["family"])
             genotype_id = str(row["candidate"].get("genotype_id", row["candidate"]["candidate_id"]))
             unique_feasible_ids.setdefault(family, set()).add(genotype_id)
-            if str(row["metrics"].get("reachability_model_kind", "")) == "geometry_backed":
+            model_kind = str(row["metrics"].get("reachability_model_kind", ""))
+            if model_kind == "geometry_backed":
                 geometry_backed_feasible_ids.setdefault(family, set()).add(genotype_id)
+            if model_kind == "task_native":
+                task_native_feasible_ids.setdefault(family, set()).add(genotype_id)
 
     unique_feasible_count_per_family = {
         family: len(ids) for family, ids in unique_feasible_ids.items()
     }
     geometry_backed_feasible_count_per_family = {
         family: len(ids) for family, ids in geometry_backed_feasible_ids.items()
+    }
+    task_native_feasible_count_per_family = {
+        family: len(ids) for family, ids in task_native_feasible_ids.items()
     }
     genotype_cfg = task_model.get("architecture_genotypes", {})
     min_enabled = int(genotype_cfg.get("min_enabled_per_family", 0))
@@ -689,6 +711,7 @@ def _catalog_coverage_summary(
         "benchmark_mode": str(genotype_cfg.get("benchmark_mode", "legacy_search")),
         "enabled_genotype_count_per_family": enabled_count_per_family,
         "unique_feasible_genotype_count_per_family": unique_feasible_count_per_family,
+        "task_native_feasible_count_per_family": task_native_feasible_count_per_family,
         "geometry_backed_feasible_count_per_family": geometry_backed_feasible_count_per_family,
         "catalog_balance_pass": balance_pass,
         "feasible_representation_pass": feasible_representation_pass,

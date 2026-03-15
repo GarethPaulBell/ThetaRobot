@@ -737,6 +737,13 @@ def _normalize_workspace_region(item: Any, idx: int) -> dict[str, Any]:
             float(bounds.get("z_center", bounds.get("z_m", 0.0))),
         ]
         radius_m = float(bounds.get("radius", bounds.get("radius_m", 0.0)))
+    elif isinstance(item.get("center"), list) and len(item.get("center", [])) == 3:
+        center = [
+            float(item["center"][0]),
+            float(item["center"][1]),
+            float(item["center"][2]),
+        ]
+        radius_m = float(item.get("radius_m", item.get("radius", 0.0)))
     else:
         center = [
             float(item.get("x_center", item.get("x_m", 0.0))),
@@ -851,7 +858,15 @@ def _build_actuator_runtime(
             timestamp_s=geometry_state.timestamp_s,
         ),
         dynamic_limits=dict(actuator.get("morphology", {}).get("dynamic_limits", {})),
-        metadata={"family": family},
+        metadata={
+            "family": family,
+            # Stage 6 native reachability reads literal anchor and morphology
+            # parameters from the runtime object rather than round-tripping
+            # back through family-level proxy scalars.
+            "anchor_params": dict(actuator.get("anchor", {}).get("params", {})),
+            "morphology_params": dict(actuator.get("morphology", {}).get("params", {})),
+            "end_effector": dict(end_effector),
+        },
     )
 
 

@@ -77,6 +77,18 @@ architecture_genotypes:
     footprint_weight: 0.12
     robustness_weight: 0.25
 
+# Stage 6 native reachability uses a tiny deterministic task grid so that
+# genotype-backed feasibility stays cheap enough for benchmark precheck while
+# still being conditioned on literal pick/place points in the represented lane.
+native_feasibility:
+  samples_per_axis: 2
+  max_tasks: 9
+  min_task_feasible_fraction: 0.6
+  min_source_access_fraction: 0.75
+  min_destination_access_fraction: 0.75
+  clearance_margin_m: 0.02
+  corridor_margin_m: 0.02
+
 reachable_volume_motion:
   enabled_archetypes:
     - direct_corridor

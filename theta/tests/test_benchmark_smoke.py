@@ -39,6 +39,7 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("motion_archetype_summary", summary_payload)
         self.assertIn("architecture_summary", summary_payload)
         self.assertIn("verdict_summary", summary_payload)
+        self.assertIn("task_native_feasible_count_per_family", summary_payload["catalog_coverage_summary"])
         self.assertIn("second_stage_pass_count_per_family", summary_payload["feasibility_summary"])
         self.assertIn("second_stage_reject_count_per_family", summary_payload["feasibility_summary"])
         self.assertIn("source_access_ratio_mean_per_family", summary_payload["feasibility_summary"])

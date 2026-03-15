@@ -114,6 +114,8 @@ def write_markdown_report(
             lines.append(
                 f"- `{family}`: enabled `{count}`, unique feasible "
                 f"`{catalog_coverage_summary.get('unique_feasible_genotype_count_per_family', {}).get(family, 0)}`, "
+                f"task_native feasible "
+                f"`{catalog_coverage_summary.get('task_native_feasible_count_per_family', {}).get(family, 0)}`, "
                 f"geometry_backed feasible "
                 f"`{catalog_coverage_summary.get('geometry_backed_feasible_count_per_family', {}).get(family, 0)}`"
             )
