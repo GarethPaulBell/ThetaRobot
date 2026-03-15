@@ -3,7 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 import math
+import statistics
 from typing import Any
+
+from benchmark.architecture_types import instantiate_candidate_machine_runtime
 
 from .geometry import (
     DynamicallyInfeasible,
@@ -19,8 +22,11 @@ from .motion_archetypes import (
     build_motion_actuator_geometry,
     direct_corridor_only,
     evaluate_transfer_motion,
+    representative_task_instance,
     representative_transfer_task,
 )
+from .task_sampler import sample_feasibility_tasks
+from .trajectory_solver import plan_machine_task_trajectory
 
 
 Vector3 = tuple[float, float, float]
@@ -37,6 +43,9 @@ class TrajectoryEstimate:
     vertical_path_m: float
     envelope_penalty_m: float
     selected_archetype: str
+    planner_mode: str
+    planned_task_count: int
+    trajectory_segment_count: int
     candidate_archetype_count: int
     admissible_archetype_count: int
     clearance_margin: float
@@ -99,6 +108,10 @@ def estimate_trajectory(
     task_model: dict[str, Any],
     reachability: Any | None = None,
 ) -> TrajectoryEstimate:
+    native_estimate = _estimate_native_trajectory(candidate, task_model, reachability)
+    if native_estimate is not None:
+        return native_estimate
+
     if not direct_corridor_only(task_model):
         bundle = evaluate_transfer_motion(
             candidate=candidate,
@@ -167,6 +180,9 @@ def _trajectory_estimate_from_selection(
             vertical_path_m=selected_plan.vertical_path_m,
             envelope_penalty_m=selected_plan.envelope_penalty_m,
             selected_archetype=selected_plan.archetype,
+            planner_mode="proxy_kinodynamic",
+            planned_task_count=1,
+            trajectory_segment_count=max(1, len(selected_plan.waypoints) - 1),
             candidate_archetype_count=plan_count,
             admissible_archetype_count=max(1, feasible_count),
             clearance_margin=selected_plan.clearance_margin,
@@ -196,6 +212,9 @@ def _trajectory_estimate_from_selection(
         vertical_path_m=selected_plan.vertical_path_m,
         envelope_penalty_m=selected_plan.envelope_penalty_m,
         selected_archetype=selected_plan.archetype,
+        planner_mode="proxy_kinodynamic",
+        planned_task_count=0,
+        trajectory_segment_count=max(1, len(selected_plan.waypoints) - 1),
         candidate_archetype_count=plan_count,
         admissible_archetype_count=0,
         clearance_margin=selected_plan.clearance_margin,
@@ -234,6 +253,9 @@ def _infeasible_estimate(
         vertical_path_m=float("inf"),
         envelope_penalty_m=float("inf"),
         selected_archetype=selected_archetype,
+        planner_mode="proxy_kinodynamic",
+        planned_task_count=0,
+        trajectory_segment_count=0,
         candidate_archetype_count=candidate_archetype_count,
         admissible_archetype_count=admissible_archetype_count,
         clearance_margin=float("-inf"),
@@ -253,6 +275,113 @@ def _infeasible_estimate(
         warp_scale=1.0,
         dynamic_infeasible_reason=dynamic_reason,
     )
+
+
+def _estimate_native_trajectory(
+    candidate: dict[str, Any],
+    task_model: dict[str, Any],
+    reachability: Any | None,
+) -> TrajectoryEstimate | None:
+    """Aggregate explicit native plans over sampled tasks for genotype candidates."""
+
+    if not isinstance(candidate.get("machine_genotype"), dict):
+        return None
+    try:
+        runtime = instantiate_candidate_machine_runtime(candidate)
+    except ValueError:
+        return None
+
+    tasks = sample_feasibility_tasks(task_model, runtime.workspace)
+    if not tasks:
+        tasks = (representative_task_instance(task_model),)
+
+    selected_plans = []
+    candidate_counts: list[int] = []
+    feasible_counts: list[int] = []
+    fallback_reason = "native_planner_produced_no_candidates"
+    for task in tasks:
+        bundle = plan_machine_task_trajectory(runtime, task, task_model, reachability=reachability)
+        candidate_counts.append(len(bundle.candidates))
+        feasible = [plan for plan in bundle.candidates if plan.feasible]
+        feasible_counts.append(len(feasible))
+        if bundle.selected is not None and bundle.selected.feasible:
+            selected_plans.append(bundle.selected)
+        elif bundle.candidates:
+            fallback_reason = bundle.candidates[0].dynamic_infeasible_reason or fallback_reason
+
+    if not selected_plans:
+        return TrajectoryEstimate(
+            trajectory_time_s=float("inf"),
+            energy_proxy=float("inf"),
+            feasible_flag=False,
+            path_length_m=float("inf"),
+            calibration_factor=1.0,
+            lateral_path_m=float("inf"),
+            vertical_path_m=float("inf"),
+            envelope_penalty_m=float("inf"),
+            selected_archetype="none",
+            planner_mode="task_native",
+            planned_task_count=0,
+            trajectory_segment_count=0,
+            candidate_archetype_count=max(candidate_counts) if candidate_counts else 0,
+            admissible_archetype_count=max(feasible_counts) if feasible_counts else 0,
+            clearance_margin=float("-inf"),
+            conflict_exposure=1.0,
+            shared_volume_exposure=1.0,
+            local_zone_exposure=1.0,
+            reentry_cost=float("inf"),
+            blocked_release_risk=1.0,
+            packaging_violation_risk=1.0,
+            objective_cost=float("inf"),
+            control_effort_integral=float("inf"),
+            collision_potential_integral=float("inf"),
+            strain_penalty_integral=float("inf"),
+            traction_margin_n=float("-inf"),
+            tangential_force_n=float("inf"),
+            traction_limit_force_n=0.0,
+            warp_scale=1.0,
+            dynamic_infeasible_reason=fallback_reason,
+        )
+
+    return TrajectoryEstimate(
+        trajectory_time_s=round(statistics.mean(plan.total_time_s for plan in selected_plans), 6),
+        energy_proxy=round(statistics.mean(plan.energy_proxy for plan in selected_plans), 6),
+        feasible_flag=True,
+        path_length_m=round(statistics.mean(plan.path_length_m for plan in selected_plans), 6),
+        calibration_factor=round(statistics.mean(plan.calibration_factor for plan in selected_plans), 6),
+        lateral_path_m=round(statistics.mean(plan.lateral_path_m for plan in selected_plans), 6),
+        vertical_path_m=round(statistics.mean(plan.vertical_path_m for plan in selected_plans), 6),
+        envelope_penalty_m=round(statistics.mean(plan.envelope_penalty_m for plan in selected_plans), 6),
+        selected_archetype=_dominant_native_archetype(selected_plans),
+        planner_mode="task_native",
+        planned_task_count=len(selected_plans),
+        trajectory_segment_count=int(round(statistics.mean(len(plan.segments) for plan in selected_plans))),
+        candidate_archetype_count=max(candidate_counts) if candidate_counts else 0,
+        admissible_archetype_count=max(1, int(round(statistics.mean(feasible_counts)))) if feasible_counts else 1,
+        clearance_margin=round(statistics.mean(plan.clearance_margin for plan in selected_plans), 6),
+        conflict_exposure=round(statistics.mean(plan.conflict_exposure for plan in selected_plans), 6),
+        shared_volume_exposure=round(statistics.mean(plan.shared_volume_exposure for plan in selected_plans), 6),
+        local_zone_exposure=round(statistics.mean(plan.local_zone_exposure for plan in selected_plans), 6),
+        reentry_cost=round(statistics.mean(plan.reentry_cost for plan in selected_plans), 6),
+        blocked_release_risk=round(statistics.mean(plan.blocked_release_risk for plan in selected_plans), 6),
+        packaging_violation_risk=round(statistics.mean(plan.packaging_violation_risk for plan in selected_plans), 6),
+        objective_cost=round(statistics.mean(plan.objective_cost for plan in selected_plans), 6),
+        control_effort_integral=round(statistics.mean(plan.control_effort_integral for plan in selected_plans), 6),
+        collision_potential_integral=round(statistics.mean(plan.collision_potential_integral for plan in selected_plans), 6),
+        strain_penalty_integral=round(statistics.mean(plan.strain_penalty_integral for plan in selected_plans), 6),
+        traction_margin_n=round(min(plan.traction_margin_n for plan in selected_plans), 6),
+        tangential_force_n=round(max(plan.tangential_force_n for plan in selected_plans), 6),
+        traction_limit_force_n=round(max(plan.traction_limit_force_n for plan in selected_plans), 6),
+        warp_scale=round(statistics.mean(plan.speed_scale for plan in selected_plans), 6),
+        dynamic_infeasible_reason="",
+    )
+
+
+def _dominant_native_archetype(selected_plans: list[Any]) -> str:
+    counts: dict[str, int] = {}
+    for plan in selected_plans:
+        counts[str(plan.archetype)] = counts.get(str(plan.archetype), 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
 
 
 def _plan_from_motion_candidate(item: MotionArchetypeCandidate) -> _TrajectoryPlanCandidate:

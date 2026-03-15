@@ -430,6 +430,18 @@ def _validate_task_model(task_model: dict[str, Any]) -> None:
             ],
             "task_model.native_feasibility",
         )
+    native_motion_planner = task_model.get("native_motion_planner")
+    if native_motion_planner is not None:
+        _require_fields(
+            native_motion_planner,
+            [
+                "speed_scales",
+                "horizon_s",
+                "iteration_cap",
+                "brake_yield_pause_s",
+            ],
+            "task_model.native_motion_planner",
+        )
 
 
 def _validate_cost_model(cost_model: dict[str, Any]) -> None:

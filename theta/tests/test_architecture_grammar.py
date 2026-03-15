@@ -451,6 +451,117 @@ class ArchitectureGrammarTests(unittest.TestCase):
 
         self.assertGreater(tight_estimate.trajectory_time_s, open_estimate.trajectory_time_s)
         self.assertGreater(tight_estimate.calibration_factor, open_estimate.calibration_factor)
+        self.assertGreater(tight_estimate.envelope_penalty_m, open_estimate.envelope_penalty_m)
+        self.assertGreater(tight_estimate.lateral_path_m, 0.0)
+        self.assertGreater(tight_estimate.vertical_path_m, 0.0)
+
+    def test_trajectory_estimator_exposes_reachable_volume_archetypes(self) -> None:
+        from theta_core.trajectory_estimator import estimate_trajectory
+
+        candidate = {
+            "family": "rod_link_grabber_array",
+            "mover_count": 2,
+            "chain_template": ["linear_x", "rotary", "link", "effector"],
+            "parameters": {
+                "carriage_travel_x_m": 1.4,
+                "rod_length_m": 0.72,
+                "pivot_spacing_m": 0.58,
+                "z_clearance_m": 0.62,
+                "stroke_angle_deg": 150.0,
+                "grippers_per_rod": 1,
+            },
+        }
+        task_model = {
+            "pick_region_m": [1.2, 0.8, 0.3],
+            "place_region_m": [0.4, 0.8, 0.2],
+            "diameter_mm": [72, 92],
+            "mass_g": [150, 240],
+            "max_effector_velocity_m_per_s": 3.0,
+            "max_effector_acceleration_m_per_s2": 12.0,
+            "bruising_sensitive": True,
+            "handling_variability": {
+                "settle_time_s": [0.02, 0.08],
+                "arrival_jitter_fraction": 0.0,
+                "service_time_jitter_fraction": 0.0,
+                "diameter_velocity_sensitivity": 0.12,
+                "mass_acceleration_sensitivity": 0.08,
+                "bruising_speed_scale": 0.88,
+            },
+            "reachable_volume_motion": {
+                "enabled_archetypes": ["direct_corridor", "vertical_first", "safe_shell", "arc_detour", "brake_and_yield"],
+                "zonal_workspace": {
+                    "source_local": {"radius_scale": 0.18},
+                    "destination_local": {"radius_scale": 0.16},
+                    "shared_corridor": {"radius_m": 0.2},
+                    "high_clearance": {"clearance_bias_m": 0.02},
+                    "safe_shell": {"margin_m": 0.12},
+                    "congested_release_band": {"radius_scale": 0.18},
+                },
+            },
+        }
+
+        estimate = estimate_trajectory(candidate, task_model)
+
+        self.assertTrue(estimate.feasible_flag)
+        self.assertEqual(estimate.candidate_archetype_count, 5)
+        self.assertGreaterEqual(estimate.admissible_archetype_count, 1)
+        self.assertIn(estimate.selected_archetype, {"direct_corridor", "vertical_first", "safe_shell", "arc_detour", "brake_and_yield"})
+
+    def test_coordination_sim_tracks_motion_archetype_usage(self) -> None:
+        from theta_core.coordination_sim import run_coordination_sim
+        from theta_core.trajectory_estimator import estimate_trajectory
+
+        candidate = {
+            "family": "rod_link_grabber_array",
+            "mover_count": 2,
+            "chain_template": ["linear_x", "rotary", "link", "effector"],
+            "parameters": {
+                "carriage_travel_x_m": 1.35,
+                "rod_length_m": 0.7,
+                "pivot_spacing_m": 0.62,
+                "z_clearance_m": 0.64,
+                "stroke_angle_deg": 155.0,
+                "grippers_per_rod": 1,
+            },
+        }
+        task_model = {
+            "evaluation_horizon_s": 30.0,
+            "arrival_process": {"rate_fruit_per_s": 3.0},
+            "throughput_target_fruit_per_s": 3.0,
+            "pick_region_m": [1.2, 0.8, 0.3],
+            "place_region_m": [0.4, 0.8, 0.2],
+            "diameter_mm": [72, 92],
+            "mass_g": [150, 240],
+            "max_effector_velocity_m_per_s": 3.0,
+            "max_effector_acceleration_m_per_s2": 12.0,
+            "bruising_sensitive": True,
+            "handling_variability": {
+                "settle_time_s": [0.02, 0.08],
+                "arrival_jitter_fraction": 0.0,
+                "service_time_jitter_fraction": 0.02,
+                "diameter_velocity_sensitivity": 0.12,
+                "mass_acceleration_sensitivity": 0.08,
+                "bruising_speed_scale": 0.88,
+            },
+            "reachable_volume_motion": {
+                "enabled_archetypes": ["direct_corridor", "vertical_first", "safe_shell", "arc_detour", "brake_and_yield"],
+                "zonal_workspace": {
+                    "source_local": {"radius_scale": 0.18},
+                    "destination_local": {"radius_scale": 0.16},
+                    "shared_corridor": {"radius_m": 0.2},
+                    "high_clearance": {"clearance_bias_m": 0.02},
+                    "safe_shell": {"margin_m": 0.12},
+                    "congested_release_band": {"radius_scale": 0.18},
+                },
+            },
+        }
+
+        traj = estimate_trajectory(candidate, task_model)
+        result = run_coordination_sim(candidate, task_model, traj, seed=17)
+
+        self.assertGreater(sum(result.motion_archetype_selection_counts.values()), 0)
+        self.assertIn(result.motion_selected_archetype, result.motion_archetype_selection_counts)
+        self.assertGreaterEqual(result.motion_non_direct_selection_rate, 0.0)
 
     def test_coordination_sim_uses_spacing_to_change_conflicts(self) -> None:
         from theta_core.coordination_sim import run_coordination_sim
@@ -494,6 +605,8 @@ class ArchitectureGrammarTests(unittest.TestCase):
         self.assertLessEqual(tight_result.throughput, wide_result.throughput)
         self.assertGreaterEqual(tight_result.blocking_delay_s, wide_result.blocking_delay_s)
         self.assertGreaterEqual(tight_result.interference_events, wide_result.interference_events)
+        self.assertGreaterEqual(tight_result.pick_zone_conflicts + tight_result.place_zone_conflicts, wide_result.pick_zone_conflicts + wide_result.place_zone_conflicts)
+        self.assertGreaterEqual(tight_result.corridor_conflicts, wide_result.corridor_conflicts)
 
     def test_coordination_sim_responds_to_handling_variability(self) -> None:
         from theta_core.coordination_sim import run_coordination_sim
@@ -550,6 +663,7 @@ class ArchitectureGrammarTests(unittest.TestCase):
         self.assertLess(variable_result.throughput, calm_result.throughput)
         self.assertGreaterEqual(variable_result.queue_delay_s, calm_result.queue_delay_s)
         self.assertGreaterEqual(variable_result.blocking_event_fraction, calm_result.blocking_event_fraction)
+        self.assertGreaterEqual(variable_result.pick_zone_conflicts, calm_result.pick_zone_conflicts)
 
     def test_coordination_sim_models_source_sink_and_retry_realism(self) -> None:
         from theta_core.coordination_sim import run_coordination_sim
@@ -619,6 +733,47 @@ class ArchitectureGrammarTests(unittest.TestCase):
         self.assertGreater(stressed_result.retry_event_fraction, calm_result.retry_event_fraction)
         self.assertGreater(stressed_result.skipped_task_fraction, calm_result.skipped_task_fraction)
         self.assertLess(stressed_result.throughput, calm_result.throughput)
+        self.assertGreaterEqual(stressed_result.blocked_release_events, calm_result.blocked_release_events)
+
+    def test_reachability_second_stage_exposes_geometry_diagnostics(self) -> None:
+        from theta_core.reachability import precheck_reachability
+
+        candidate = {
+            "family": "rod_link_grabber_array",
+            "mover_count": 3,
+            "parameters": {
+                "carriage_travel_x_m": 1.05,
+                "rod_length_m": 0.62,
+                "pivot_spacing_m": 0.42,
+                "z_clearance_m": 0.38,
+                "stroke_angle_deg": 78.0,
+                "grippers_per_rod": 2,
+            },
+            "reach_model": {
+                "x": {"mode": "parameter_sum", "parameters": ["carriage_travel_x_m", "rod_length_m"]},
+                "y": {"mode": "scaled_parameter", "parameter": "pivot_spacing_m", "scale": 2.0},
+                "z": {"mode": "direct_parameter", "parameter": "z_clearance_m"},
+            },
+            "footprint_model": {
+                "x": {"mode": "parameter_sum", "parameters": ["carriage_travel_x_m", "rod_length_m"]},
+                "y": {"mode": "scaled_parameter", "parameter": "pivot_spacing_m", "scale": 2.0},
+            },
+        }
+        task_model = {
+            "pick_region_m": [1.2, 0.8, 0.3],
+            "place_region_m": [0.4, 0.8, 0.2],
+            "footprint_limit_m": [1.8, 1.2],
+            "height_limit_m": 1.8,
+        }
+
+        result = precheck_reachability(candidate, task_model)
+
+        self.assertIn(result.evaluation_stage, {"second_stage_pass", "second_stage_reject", "fast_reject"})
+        if result.evaluation_stage.startswith("second_stage"):
+            self.assertIsNotNone(result.source_access_ratio)
+            self.assertIsNotNone(result.destination_access_ratio)
+            self.assertIsNotNone(result.corridor_overlap_ratio)
+            self.assertIsNotNone(result.packaging_loss_ratio)
 
     def test_candidate_generation_stratifies_active_parameter_ranges(self) -> None:
         from theta_core.architecture_generator import generate_family_balanced_candidates

@@ -19,6 +19,7 @@ MOTION_ARCHETYPES = (
     "vertical_first",
     "safe_shell",
     "arc_detour",
+    "brake_and_yield",
 )
 WORKSPACE_ZONES = (
     "source_local",
@@ -693,7 +694,7 @@ def _archetype_candidate(
         packaging_violation_risk = _clamp(0.1 + 0.24 * packaging_pressure - 0.28 * clearance_margin, 0.0, 1.0)
         conflict_exposure = _clamp(0.22 + 0.12 * packaging_pressure - 0.08 * clearance_margin, 0.0, 1.0)
         phase_profile = (0.21, 0.53, 0.26)
-    else:
+    elif archetype == "arc_detour":
         midpoint = (
             0.5 * (float(pick[0]) + float(place[0])),
             0.5 * (float(pick[1]) + float(place[1])),
@@ -712,6 +713,21 @@ def _archetype_candidate(
         packaging_violation_risk = _clamp(0.14 + 0.28 * packaging_pressure - 0.25 * clearance_margin, 0.0, 1.0)
         conflict_exposure = _clamp(0.3 + 0.14 * packaging_pressure - 0.1 * clearance_margin, 0.0, 1.0)
         phase_profile = (0.23, 0.49, 0.28)
+    else:
+        midpoint = (
+            0.5 * (float(pick[0]) + float(place[0])),
+            0.5 * (float(pick[1]) + float(place[1])),
+            max(float(pick[2]), float(place[2])),
+        )
+        waypoints = (pick, midpoint, place)
+        shared_volume_exposure = 0.18
+        local_zone_exposure = 0.36
+        reentry_cost = 0.12
+        blocked_release_risk = 0.14
+        clearance_margin = vertical_authority - max(float(pick[2]), float(place[2])) - 0.04
+        packaging_violation_risk = _clamp(0.08 + 0.2 * packaging_pressure - 0.2 * clearance_margin, 0.0, 1.0)
+        conflict_exposure = _clamp(0.16 + 0.1 * packaging_pressure - 0.05 * clearance_margin, 0.0, 1.0)
+        phase_profile = (0.33, 0.18, 0.49)
 
     path_length = _polyline_length(waypoints)
     extra_path = max(0.0, path_length - _distance3(pick, place))
@@ -740,6 +756,8 @@ def _archetype_candidate(
         admissible = admissible and lateral_room > workspace["safe_shell"]
     if archetype == "vertical_first":
         admissible = admissible and vertical_authority > high_clearance
+    if archetype == "brake_and_yield":
+        admissible = admissible and clearance_margin > -0.02
     zone_exposure_map = {
         "source_local": round(phase_profile[0], 6),
         "destination_local": round(phase_profile[2], 6),

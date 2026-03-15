@@ -89,9 +89,23 @@ native_feasibility:
   clearance_margin_m: 0.02
   corridor_margin_m: 0.02
 
+# Stage 7 upgrades the inner loop from a scalar transfer-time estimate to a
+# deterministic benchmark planner over sampled tasks. The planner remains
+# benchmark-grade rather than globally optimal, but all timing on the native
+# path now comes from explicit candidate trajectories.
+native_motion_planner:
+  speed_scales: [0.7, 0.85, 1.0]
+  horizon_s: 6.0
+  iteration_cap: 16
+  brake_yield_pause_s: 0.18
+
 reachable_volume_motion:
   enabled_archetypes:
     - direct_corridor
+    - vertical_first
+    - safe_shell
+    - arc_detour
+    - brake_and_yield
   zonal_workspace:
     source_local:
       radius_scale: 0.18

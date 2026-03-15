@@ -44,7 +44,7 @@ class KinodynamicPhase2Tests(unittest.TestCase):
                 "bruising_speed_scale": 0.88,
             },
             "reachable_volume_motion": {
-                "enabled_archetypes": ["direct_corridor", "vertical_first", "safe_shell", "arc_detour"],
+                "enabled_archetypes": ["direct_corridor", "vertical_first", "safe_shell", "arc_detour", "brake_and_yield"],
                 "zonal_workspace": {
                     "source_local": {"radius_scale": 0.18},
                     "destination_local": {"radius_scale": 0.16},
@@ -77,7 +77,7 @@ class KinodynamicPhase2Tests(unittest.TestCase):
         self.assertTrue(high_estimate.feasible_flag)
         self.assertNotEqual(low_estimate.selected_archetype, high_estimate.selected_archetype)
         self.assertEqual(low_estimate.selected_archetype, "direct_corridor")
-        self.assertIn(high_estimate.selected_archetype, {"vertical_first", "safe_shell", "arc_detour"})
+        self.assertIn(high_estimate.selected_archetype, {"vertical_first", "safe_shell", "arc_detour", "brake_and_yield"})
 
     def test_trajectory_estimator_rejects_traction_infeasible_path(self) -> None:
         from theta_core.trajectory_estimator import estimate_trajectory

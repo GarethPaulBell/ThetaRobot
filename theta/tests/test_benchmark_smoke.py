@@ -54,6 +54,7 @@ class BenchmarkSmokeTests(unittest.TestCase):
         for family, count in summary_payload["catalog_coverage_summary"]["unique_feasible_genotype_count_per_family"].items():
             self.assertGreaterEqual(count, 2, family)
         self.assertTrue(summary_payload["baseline_nominal"]["feasible"])
+        self.assertIn("trajectory_planner_mode", summary_payload["global_leaderboard"][0]["metrics"])
 
         run_root = summary.parent
         self.assertTrue((run_root / "global_leaderboard.csv").exists())
