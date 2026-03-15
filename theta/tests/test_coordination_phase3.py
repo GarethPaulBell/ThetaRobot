@@ -119,6 +119,7 @@ class CoordinationPhase3Tests(unittest.TestCase):
 
         self.assertGreater(result.motion_manifold_stiffness_mean, 0.0)
         self.assertGreaterEqual(result.coordination_warp_events_count, 0)
+        self.assertGreaterEqual(result.shared_zone_conflicts + result.corridor_conflicts, 0)
 
     def test_search_exposes_phase3_coordination_metrics(self) -> None:
         from theta_core.search import evaluate_seed

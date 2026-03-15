@@ -5,6 +5,7 @@ import random
 from typing import Any
 
 from .motion_archetypes import build_motion_actuator_geometry, direct_corridor_only, evaluate_transfer_motion
+from .occupancy_index import ReservationOccupancyIndex
 
 
 @dataclass(frozen=True)
@@ -106,12 +107,14 @@ def run_coordination_sim(
     direct_only = direct_corridor_only(task_model)
     base_trajectory_time = _trajectory_time_value(trajectory_time_s)
     reservation_table: list[dict[str, Any]] = []
+    occupancy_index = ReservationOccupancyIndex()
 
     for arrival_time in arrival_times:
         if not direct_only:
             reservation_table = [
                 item for item in reservation_table if float(item["release_time"]) > arrival_time - 1e-9
             ]
+            occupancy_index.prune(arrival_time - 1e-9)
         task = _sample_task(rng, task_model)
         worker_idx, service_time, selected_motion = _select_worker(
             candidate=candidate,
@@ -121,6 +124,7 @@ def run_coordination_sim(
             arrival_time=arrival_time,
             task_model=task_model,
             reservation_table=reservation_table,
+            occupancy_index=occupancy_index,
         )
         queued_start = max(arrival_time, float(workers[worker_idx]["available_at"]))
         queue_delay = max(0.0, queued_start - arrival_time)
@@ -148,6 +152,7 @@ def run_coordination_sim(
                 service_time=service_time,
                 task_model=task_model,
                 motion_plan=selected_motion,
+                occupancy_index=occupancy_index,
             )
         if reservation["reservation_delay"] > 0.0:
             blocking_events += 1
@@ -237,6 +242,7 @@ def run_coordination_sim(
         motion_stiffness_total += float(reservation_plan.get("manifold_stiffness", 0.0))
         if not direct_only:
             reservation_table.append(reservation_plan)
+            occupancy_index.insert(reservation_plan)
 
     throughput = completed / horizon
     utilisation = min(1.0, total_busy_time / max(1e-9, len(workers) * horizon))
@@ -320,6 +326,7 @@ def _select_worker(
     arrival_time: float,
     task_model: dict[str, Any],
     reservation_table: list[dict[str, Any]],
+    occupancy_index: ReservationOccupancyIndex | None = None,
 ) -> tuple[int, float, Any | None]:
     best_idx = 0
     best_finish = float("inf")
@@ -343,6 +350,7 @@ def _select_worker(
         reservation_metrics = _preview_reservation_load(
             candidate=candidate,
             reservation_table=reservation_table,
+            occupancy_index=occupancy_index,
             worker=worker,
             task=task,
             proposed_start=predicted_start,
@@ -368,6 +376,7 @@ def _select_worker(
 def _resolve_reservations(
     candidate: dict[str, Any],
     reservation_table: list[dict[str, Any]],
+    occupancy_index: ReservationOccupancyIndex | None,
     worker: dict[str, Any],
     task: dict[str, Any],
     proposed_start: float,
@@ -392,7 +401,7 @@ def _resolve_reservations(
     conflict_load = 0.0
     plan = _reservation_plan(candidate, worker, task, start_time, service_time, task_model, motion_plan=motion_plan)
     for _ in range(len(reservation_table) + 6):
-        conflicts = _detect_reservation_conflicts(plan, reservation_table, task_model)
+        conflicts = _detect_reservation_conflicts(plan, reservation_table, task_model, occupancy_index=occupancy_index)
         if not conflicts:
             return (
                 start_time,
@@ -470,6 +479,7 @@ def _preview_reservation_load(
     *,
     candidate: dict[str, Any],
     reservation_table: list[dict[str, Any]],
+    occupancy_index: ReservationOccupancyIndex | None,
     worker: dict[str, Any],
     task: dict[str, Any],
     proposed_start: float,
@@ -491,7 +501,7 @@ def _preview_reservation_load(
         for item in reservation_table[-16:]
         if float(item["release_time"]) > proposed_start and float(item["pick_start"]) < preview_plan["place_end"]
     ]
-    conflicts = _detect_reservation_conflicts(preview_plan, active, task_model)
+    conflicts = _detect_reservation_conflicts(preview_plan, active, task_model, occupancy_index=occupancy_index)
     if not conflicts:
         return {"reservation_delay": 0.0, "conflict_load": 0.0}
     best_delay = max(float(conflict["delay_to_release"]) for conflict in conflicts)
@@ -884,9 +894,17 @@ def _detect_reservation_conflicts(
     plan: dict[str, Any],
     reservation_table: list[dict[str, Any]],
     task_model: dict[str, Any],
+    *,
+    occupancy_index: ReservationOccupancyIndex | None = None,
 ) -> list[dict[str, Any]]:
     conflicts: list[dict[str, Any]] = []
-    for other_plan in reservation_table:
+    indexed_candidates = occupancy_index.query_related_plans(plan) if occupancy_index is not None else reservation_table
+    seen_ids: set[int] = set()
+    for other_plan in indexed_candidates:
+        key = id(other_plan)
+        if key in seen_ids:
+            continue
+        seen_ids.add(key)
         if float(other_plan["release_time"]) <= float(plan["pick_start"]):
             continue
         candidate_meta = {
