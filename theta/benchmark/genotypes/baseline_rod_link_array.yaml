@@ -1,0 +1,70 @@
+machine_id: baseline_rod_link_array
+workspace:
+  type: linear_lane
+  dims:
+    x_min: 0.0
+    x_max: 10.0
+    y_min: -1.0
+    y_max: 1.0
+    z_min: 0.0
+    z_max: 2.0
+  sources:
+    - id: src_1
+      bounds:
+        x_center: 1.0
+        y_center: 0.5
+        z_center: 0.5
+        radius: 0.3
+  destinations:
+    - id: dst_1
+      bounds:
+        x_center: 9.0
+        y_center: -0.5
+        z_center: 0.5
+        radius: 0.3
+  obstacles: []
+actuators:
+  - id: rod_1
+    anchor:
+      type: fixed_point
+      params:
+        mount_pt: [2.5, 0.0, 0.5]
+      traction_mu: 1.0
+    morphology:
+      family: rigid_serial
+      params:
+        links: 2
+        link_lengths: [2.0, 2.0]
+        joint_types: [revolute, revolute]
+        base_radius: 0.1
+      dynamic_limits:
+        max_velocity: 3.0
+        max_acceleration: 6.0
+        max_jerk: 10.0
+    end_effector:
+      type: suction_proxy
+      pickup_envelope:
+        radius: 0.05
+        z_depth: 0.02
+      payload_max: 2.0
+  - id: rod_2
+    anchor:
+      type: fixed_point
+      params:
+        mount_pt: [7.5, 0.0, 0.5]
+      traction_mu: 1.0
+    morphology:
+      family: rigid_serial
+      params:
+        links: 2
+        link_lengths: [2.0, 2.0]
+        joint_types: [revolute, revolute]
+        base_radius: 0.1
+      dynamic_limits:
+        max_velocity: 3.0
+        max_acceleration: 6.0
+        max_jerk: 10.0
+coordination:
+  mode: shared_zone
+  overlap_graph:
+    - [rod_1, rod_2]

@@ -1,0 +1,59 @@
+genotype_id: cartesian_wide_clearance
+display_name: Cartesian Wide Clearance
+family_hint: cartesian_multi_arm
+source: search
+machine:
+  workspace:
+    type: linear_lane
+    dims:
+      x_m: 1.48
+      y_m: 0.96
+      z_m: 0.52
+    sources:
+      - {x_m: 0.0, y_m: 0.0, z_m: 0.0}
+    destinations:
+      - {x_m: 1.2, y_m: 0.82, z_m: 0.0}
+    obstacles: []
+  actuators:
+    - anchor:
+        type: linear_rail
+        params: {anchor_x_m: 0.28, anchor_y_m: 0.18, rail_travel_x_m: 1.48}
+        traction_mu: 0.82
+      morphology:
+        family: telescoping
+        params: {travel_x_m: 1.48, travel_y_m: 0.96, travel_z_m: 0.52, frame_overhang_m: 0.05}
+        dynamic_limits: {velocity_m_per_s: 2.95, acceleration_m_per_s2: 11.6}
+      end_effector:
+        type: vacuum_gripper
+        pickup_envelope: {slots: 1}
+        payload_max: 0.48
+    - anchor:
+        type: linear_rail
+        params: {anchor_x_m: 0.74, anchor_y_m: 0.48, rail_travel_x_m: 1.48}
+        traction_mu: 0.82
+      morphology:
+        family: telescoping
+        params: {travel_x_m: 1.48, travel_y_m: 0.96, travel_z_m: 0.52, frame_overhang_m: 0.05}
+        dynamic_limits: {velocity_m_per_s: 2.95, acceleration_m_per_s2: 11.6}
+      end_effector:
+        type: vacuum_gripper
+        pickup_envelope: {slots: 1}
+        payload_max: 0.48
+    - anchor:
+        type: linear_rail
+        params: {anchor_x_m: 1.18, anchor_y_m: 0.78, rail_travel_x_m: 1.48}
+        traction_mu: 0.82
+      morphology:
+        family: telescoping
+        params: {travel_x_m: 1.48, travel_y_m: 0.96, travel_z_m: 0.52, frame_overhang_m: 0.05}
+        dynamic_limits: {velocity_m_per_s: 2.95, acceleration_m_per_s2: 11.6}
+      end_effector:
+        type: vacuum_gripper
+        pickup_envelope: {slots: 1}
+        payload_max: 0.48
+  coordination:
+    mode: shared_zone
+    overlap_graph:
+      - [0, 1]
+      - [1, 2]
+

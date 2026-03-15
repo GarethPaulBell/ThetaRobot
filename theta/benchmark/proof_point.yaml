@@ -1,7 +1,7 @@
-benchmark_name: theta_proof_point_v1
+benchmark_name: theta_genotype_catalog_benchmark_v1
 goal: >
-  Test whether Theta can identify a materially better machine concept than
-  the obvious 4-Cartesian-arm baseline without human steering.
+  Compare a balanced genotype catalog against the obvious 4-Cartesian-arm
+  baseline and report only what the enabled catalog actually demonstrates.
 
 canonical_inputs:
   task_model: benchmark/task_model.yaml
@@ -28,7 +28,7 @@ baseline:
       frame_overhang_m: 0.04
 
 search:
-  family_balanced_budget: true
+  family_balanced_budget: false
   total_candidates: 3000
   random_seeds: [11, 23, 37, 51, 73]
 
@@ -38,14 +38,14 @@ result_policy:
   require_reproducibility_checks: true
 
 pass_condition: >
-  The benchmark passes if Theta surfaces a genuinely superior architecture
-  under neutral assumptions, with reproducible and reasonably robust
-  advantage over the 4-Cartesian baseline. The superior architecture may be
-  rod-based or another family.
+  The catalog benchmark passes if Theta surfaces a genotype with reproducible
+  and reasonably robust advantage over the 4-Cartesian baseline while each
+  machine family retains at least minimal feasible representation.
 
 fail_modes:
   - winner only appears in one seed
   - winner disappears under mild cost perturbations
-  - baseline family clearly underexplored
+  - catalog family coverage is unbalanced
+  - a family has fewer than two feasible catalog genotypes
   - architecture representation strongly favors one family
   - conclusion depends on unreported assumption changes

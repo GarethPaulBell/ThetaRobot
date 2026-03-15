@@ -36,12 +36,21 @@ Read and use, where present:
 - `benchmark/scoring.yaml`
 - `benchmark/success_criteria.yaml`
 - `benchmark/families.yaml`
+- `benchmark/architecture_types.py`
+- `benchmark/genotypes/*.yaml`
 - `theta_core/*.py`
 - `evals/*.py`
-- `results/runs/<latest>/` outputs
+- `results/reports/latest_run.json`
+- `results/runs/<latest>/` outputs resolved from `results/reports/latest_run.json` when present
 - auditor outputs and benchmark reports, if present
+- `summary.json` fields such as `benchmark_mode` and `catalog_coverage_summary`, when present
 
 Base the report on the actual implementation first, then compare it to an ideal reference model.
+
+If `task_model.yaml` contains `architecture_genotypes`, treat the genotype catalog as the active outer-loop candidate set unless the current runner clearly does something else.
+If `task_model.yaml.architecture_genotypes.benchmark_mode` is `genotype_catalog`, evaluate confidence in that narrower scope explicitly and do not score it as though it were a broad design-space search.
+Do not assume that `proof_point.search.total_candidates` or legacy family-balanced generation is active just because those fields still exist.
+If `benchmark_runner.py` passes explicit candidates into `theta_core/search.py`, the audit must say that the active benchmark is evaluating an explicit catalog rather than performing a broad sampled search.
 
 # Output goals
 
@@ -81,6 +90,8 @@ Then score confidence.
 Explain:
 - what machine families exist
 - how primitives and parameter bounds define the design space
+- whether the active benchmark is using the legacy family grammar, an explicit genotype catalog, or both
+- whether `benchmark_mode` explicitly narrows the claim to a catalog comparison
 - whether the grammar is balanced across families
 - whether one family appears easier to instantiate feasibly
 
@@ -137,6 +148,9 @@ Then score confidence.
 ## 9. Search process
 Explain:
 - how candidates are generated
+- whether `benchmark_runner.py` is instantiating explicit genotypes from `benchmark/genotypes/*.yaml`
+- whether `theta_core/search.py` is evaluating `explicit_candidates` instead of generating a large sampled family pool
+- whether `catalog_coverage_summary` shows balanced enabled counts and minimum feasible representation
 - whether search is family-balanced in count and in practical effective coverage
 - what random seeds are doing
 - whether one family appears to have a denser feasible region
@@ -248,11 +262,13 @@ Do not:
 # Required behavioral rules
 
 - Always begin from the actual implementation.
+- Always distinguish the active benchmark path from legacy code that still exists but may no longer be exercised.
 - Quote formulas or heuristics in prose where helpful.
 - Call out asymmetries across families explicitly.
 - Treat conditional winner as a legitimate and important outcome.
 - If a model is too weak to support the current conclusion, say so directly.
 - If the benchmark seems to be discovering regime transitions, say that explicitly.
+- If Phase 4 genotype files or `benchmark/architecture_types.py` change the active run set, the audit must reflect that and must not describe the benchmark as a broad family search unless the runner still does that in practice.
 
 # Preferred final framing
 

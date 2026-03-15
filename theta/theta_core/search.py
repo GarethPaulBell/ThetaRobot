@@ -4,6 +4,7 @@ import statistics
 from collections import defaultdict
 from typing import Any
 
+from benchmark.architecture_types import architecture_pareto_score
 from .architecture_generator import build_baseline_candidate, generate_family_balanced_candidates
 from .architecture_language import parse_family_specs
 from .coordination_sim import run_coordination_sim
@@ -19,24 +20,27 @@ def evaluate_seed(
     scoring_cfg: dict[str, Any],
     cost_model_cfg: dict[str, Any],
     seed: int,
+    explicit_candidates: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     benchmark_version = str(proof_point_cfg["benchmark_name"])
-    enabled_families = list(proof_point_cfg["architecture_families"])
-    family_specs = parse_family_specs(families_cfg, enabled_families)
-
-    candidates = generate_family_balanced_candidates(
-        family_specs=family_specs,
-        total_candidates=int(proof_point_cfg["search"]["total_candidates"]),
-        seed=seed,
-        benchmark_version=benchmark_version,
-    )
-    baseline_candidate = build_baseline_candidate(
-        baseline_cfg=proof_point_cfg["baseline"],
-        family_specs=family_specs,
-        seed=seed,
-        benchmark_version=benchmark_version,
-    )
-    candidates.append(baseline_candidate)
+    if explicit_candidates is not None:
+        candidates = list(explicit_candidates)
+    else:
+        enabled_families = list(proof_point_cfg["architecture_families"])
+        family_specs = parse_family_specs(families_cfg, enabled_families)
+        candidates = generate_family_balanced_candidates(
+            family_specs=family_specs,
+            total_candidates=int(proof_point_cfg["search"]["total_candidates"]),
+            seed=seed,
+            benchmark_version=benchmark_version,
+        )
+        baseline_candidate = build_baseline_candidate(
+            baseline_cfg=proof_point_cfg["baseline"],
+            family_specs=family_specs,
+            seed=seed,
+            benchmark_version=benchmark_version,
+        )
+        candidates.append(baseline_candidate)
 
     evaluated_rows: list[dict[str, Any]] = []
     rejected_rows: list[dict[str, Any]] = []
@@ -89,6 +93,7 @@ def evaluate_seed(
                     "candidate": candidate,
                     "feasible": False,
                     "rejection_reason": "trajectory_infeasible",
+                    "dynamic_infeasible_reason": traj.dynamic_infeasible_reason,
                     "reachability_stage": reach.evaluation_stage,
                     "envelope_score": reach.envelope_score,
                 }
@@ -100,13 +105,14 @@ def evaluate_seed(
                     "seed": seed,
                     "benchmark_version": benchmark_version,
                     "rejection_reason": "trajectory_infeasible",
+                    "dynamic_infeasible_reason": traj.dynamic_infeasible_reason,
                     "reachability_stage": reach.evaluation_stage,
                     "envelope_score": reach.envelope_score,
                 }
             )
             continue
 
-        coord = run_coordination_sim(candidate, task_model_cfg, traj.trajectory_time_s, seed)
+        coord = run_coordination_sim(candidate, task_model_cfg, traj, seed)
         capex = estimate_capex(candidate, cost_model_cfg)
         complexity = estimate_complexity(
             candidate,
@@ -125,6 +131,20 @@ def evaluate_seed(
             scoring_cfg=scoring_cfg,
         )
         regime_metrics = throughput_regime_metrics(coord.throughput, throughput_target)
+        architecture_diagnostics = candidate.get("architecture_diagnostics", {})
+        architecture_complexity_score = float(architecture_diagnostics.get("architecture_complexity_score", complexity))
+        architecture_footprint_m3 = float(architecture_diagnostics.get("architecture_footprint_m3", 0.0))
+        architecture_robustness_margin_min = float(
+            architecture_diagnostics.get("architecture_robustness_margin_min", 0.0)
+        )
+        architecture_score = architecture_pareto_score(
+            throughput=coord.throughput,
+            collision_risk=coord.conflict_penalty,
+            architecture_complexity_score=architecture_complexity_score,
+            architecture_footprint_m3=architecture_footprint_m3,
+            architecture_robustness_margin_min=architecture_robustness_margin_min,
+            weights=candidate.get("architecture_objective_weights"),
+        )
 
         evaluated_row = {
             "candidate": candidate,
@@ -133,6 +153,28 @@ def evaluate_seed(
                 "energy_proxy": traj.energy_proxy,
                 "path_length_m": traj.path_length_m,
                 "trajectory_calibration_factor": traj.calibration_factor,
+                "trajectory_lateral_path_m": traj.lateral_path_m,
+                "trajectory_vertical_path_m": traj.vertical_path_m,
+                "trajectory_envelope_penalty_m": traj.envelope_penalty_m,
+                "trajectory_selected_archetype": traj.selected_archetype,
+                "trajectory_candidate_archetype_count": traj.candidate_archetype_count,
+                "trajectory_admissible_archetype_count": traj.admissible_archetype_count,
+                "trajectory_clearance_margin": traj.clearance_margin,
+                "trajectory_conflict_exposure": traj.conflict_exposure,
+                "trajectory_shared_volume_exposure": traj.shared_volume_exposure,
+                "trajectory_local_zone_exposure": traj.local_zone_exposure,
+                "trajectory_reentry_cost": traj.reentry_cost,
+                "trajectory_blocked_release_risk": traj.blocked_release_risk,
+                "trajectory_packaging_violation_risk": traj.packaging_violation_risk,
+                "trajectory_objective_cost": traj.objective_cost,
+                "trajectory_control_effort_integral": traj.control_effort_integral,
+                "trajectory_collision_potential_integral": traj.collision_potential_integral,
+                "trajectory_strain_penalty_integral": traj.strain_penalty_integral,
+                "trajectory_traction_margin_n": traj.traction_margin_n,
+                "trajectory_tangential_force_n": traj.tangential_force_n,
+                "trajectory_traction_limit_force_n": traj.traction_limit_force_n,
+                "trajectory_warp_scale": traj.warp_scale,
+                "trajectory_dynamic_infeasible_reason": traj.dynamic_infeasible_reason,
                 "throughput": coord.throughput,
                 "mover_utilisation": coord.mover_utilisation,
                 "waiting_time_s": coord.waiting_time_s,
@@ -154,6 +196,26 @@ def evaluate_seed(
                 "corridor_delay_s": coord.corridor_delay_s,
                 "shared_zone_conflicts": coord.shared_zone_conflicts,
                 "corridor_conflicts": coord.corridor_conflicts,
+                "pick_zone_delay_s": coord.pick_zone_delay_s,
+                "place_zone_delay_s": coord.place_zone_delay_s,
+                "pick_zone_conflicts": coord.pick_zone_conflicts,
+                "place_zone_conflicts": coord.place_zone_conflicts,
+                "blocked_release_events": coord.blocked_release_events,
+                "shared_zone_occupied_fraction": coord.shared_zone_occupied_fraction,
+                "corridor_occupied_fraction": coord.corridor_occupied_fraction,
+                "motion_archetype_selection_counts": coord.motion_archetype_selection_counts,
+                "motion_non_direct_selection_rate": coord.motion_non_direct_selection_rate,
+                "motion_shared_volume_exposure_mean": coord.motion_shared_volume_exposure_mean,
+                "motion_local_zone_exposure_mean": coord.motion_local_zone_exposure_mean,
+                "motion_blocked_release_risk_mean": coord.motion_blocked_release_risk_mean,
+                "motion_packaging_violation_risk_mean": coord.motion_packaging_violation_risk_mean,
+                "motion_selected_archetype": coord.motion_selected_archetype,
+                "motion_manifold_stiffness_mean": coord.motion_manifold_stiffness_mean,
+                "coordination_warp_events_count": coord.coordination_warp_events_count,
+                "architecture_complexity_score": round(architecture_complexity_score, 6),
+                "architecture_footprint_m3": round(architecture_footprint_m3, 6),
+                "architecture_robustness_margin_min": round(architecture_robustness_margin_min, 6),
+                "architecture_pareto_score": architecture_score,
                 "capex": breakdown.capex,
                 "complexity": breakdown.complexity,
                 "score_mode": breakdown.score_mode,
@@ -167,7 +229,12 @@ def evaluate_seed(
                 "waiting_penalty": breakdown.waiting_penalty,
                 "utilisation_imbalance_penalty": breakdown.utilisation_imbalance_penalty,
                 "reachability_stage": reach.evaluation_stage,
+                "reachability_model_kind": reach.model_kind,
                 "reachability_envelope_score": reach.envelope_score,
+                "reachability_source_access_ratio": reach.source_access_ratio,
+                "reachability_destination_access_ratio": reach.destination_access_ratio,
+                "reachability_corridor_overlap_ratio": reach.corridor_overlap_ratio,
+                "reachability_packaging_loss_ratio": reach.packaging_loss_ratio,
                 **regime_metrics,
             },
         }

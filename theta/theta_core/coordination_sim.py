@@ -1,7 +1,10 @@
 from dataclasses import dataclass
+from functools import lru_cache
 import math
 import random
 from typing import Any
+
+from .motion_archetypes import build_motion_actuator_geometry, direct_corridor_only, evaluate_transfer_motion
 
 
 @dataclass(frozen=True)
@@ -28,12 +31,28 @@ class CoordinationResult:
     corridor_delay_s: float
     shared_zone_conflicts: int
     corridor_conflicts: int
+    pick_zone_delay_s: float
+    place_zone_delay_s: float
+    pick_zone_conflicts: int
+    place_zone_conflicts: int
+    blocked_release_events: int
+    shared_zone_occupied_fraction: float
+    corridor_occupied_fraction: float
+    motion_archetype_selection_counts: dict[str, int]
+    motion_non_direct_selection_rate: float
+    motion_shared_volume_exposure_mean: float
+    motion_local_zone_exposure_mean: float
+    motion_blocked_release_risk_mean: float
+    motion_packaging_violation_risk_mean: float
+    motion_selected_archetype: str
+    motion_manifold_stiffness_mean: float
+    coordination_warp_events_count: int
 
 
 def run_coordination_sim(
     candidate: dict[str, Any],
     task_model: dict[str, Any],
-    trajectory_time_s: float,
+    trajectory_time_s: float | Any,
     seed: int,
 ) -> CoordinationResult:
     horizon = float(task_model["evaluation_horizon_s"])
@@ -61,6 +80,8 @@ def run_coordination_sim(
     total_reservation_delay = 0.0
     total_shared_zone_delay = 0.0
     total_corridor_delay = 0.0
+    total_pick_zone_delay = 0.0
+    total_place_zone_delay = 0.0
     total_place_congestion_delay = 0.0
     total_retry_delay = 0.0
     queue_events = 0
@@ -69,17 +90,37 @@ def run_coordination_sim(
     retry_events = 0
     shared_zone_conflicts = 0
     corridor_conflicts = 0
+    pick_zone_conflicts = 0
+    place_zone_conflicts = 0
+    blocked_release_events = 0
+    total_shared_zone_occupied_time = 0.0
+    total_corridor_occupied_time = 0.0
+    motion_shared_volume_total = 0.0
+    motion_local_zone_total = 0.0
+    motion_blocked_release_risk_total = 0.0
+    motion_packaging_risk_total = 0.0
+    motion_stiffness_total = 0.0
+    motion_archetype_counts: dict[str, int] = {}
+    warp_events_count = 0
     place_state = _init_place_state(task_model)
+    direct_only = direct_corridor_only(task_model)
+    base_trajectory_time = _trajectory_time_value(trajectory_time_s)
+    reservation_table: list[dict[str, Any]] = []
 
     for arrival_time in arrival_times:
+        if not direct_only:
+            reservation_table = [
+                item for item in reservation_table if float(item["release_time"]) > arrival_time - 1e-9
+            ]
         task = _sample_task(rng, task_model)
-        worker_idx, service_time = _select_worker(
+        worker_idx, service_time, selected_motion = _select_worker(
             candidate=candidate,
             workers=workers,
             task=task,
-            trajectory_time_s=trajectory_time_s,
+            trajectory_time_s=base_trajectory_time,
             arrival_time=arrival_time,
             task_model=task_model,
+            reservation_table=reservation_table,
         )
         queued_start = max(arrival_time, float(workers[worker_idx]["available_at"]))
         queue_delay = max(0.0, queued_start - arrival_time)
@@ -87,23 +128,41 @@ def run_coordination_sim(
         if queue_delay > 0.0:
             queue_events += 1
             total_queue_delay += queue_delay
-        start_time, reservation = _resolve_reservations(
-            candidate=candidate,
-            workers=workers,
-            worker_idx=worker_idx,
-            task=task,
-            proposed_start=start_time,
-            service_time=service_time,
-            task_model=task_model,
-        )
+        if direct_only:
+            start_time, reservation = _resolve_direct_reservations_fast_workers(
+                candidate=candidate,
+                workers=workers,
+                worker_idx=worker_idx,
+                task=task,
+                proposed_start=start_time,
+                service_time=service_time,
+                task_model=task_model,
+            )
+        else:
+            start_time, reservation = _resolve_reservations(
+                candidate=candidate,
+                reservation_table=reservation_table,
+                worker=workers[worker_idx],
+                task=task,
+                proposed_start=start_time,
+                service_time=service_time,
+                task_model=task_model,
+                motion_plan=selected_motion,
+            )
         if reservation["reservation_delay"] > 0.0:
             blocking_events += 1
         total_reservation_delay += float(reservation["reservation_delay"])
         total_shared_zone_delay += float(reservation["shared_zone_delay"])
         total_corridor_delay += float(reservation["corridor_delay"])
+        total_pick_zone_delay += float(reservation["pick_zone_delay"])
+        total_place_zone_delay += float(reservation["place_zone_delay"])
         interference_events += int(reservation["interference_events"])
         shared_zone_conflicts += int(reservation["shared_zone_conflicts"])
         corridor_conflicts += int(reservation["corridor_conflicts"])
+        pick_zone_conflicts += int(reservation["pick_zone_conflicts"])
+        place_zone_conflicts += int(reservation["place_zone_conflicts"])
+        blocked_release_events += int(reservation["blocked_release_events"])
+        warp_events_count += int(reservation.get("warp_events", 0))
 
         wait_time = max(0.0, start_time - arrival_time)
         retry_count, retry_delay, skipped = _failure_adjustment(
@@ -138,19 +197,46 @@ def run_coordination_sim(
         if end_time <= horizon and not skipped:
             completed += 1
 
-        reservation_plan = _reservation_plan(
-            candidate=candidate,
-            worker=workers[worker_idx],
-            task=task,
-            start_time=start_time,
-            service_time=actual_service_time,
-            task_model=task_model,
-        )
+        if direct_only:
+            reservation_plan = _reservation_plan_direct_fast(
+                candidate=candidate,
+                worker=workers[worker_idx],
+                task=task,
+                start_time=start_time,
+                service_time=actual_service_time,
+                task_model=task_model,
+            )
+        else:
+            reservation_plan = _reservation_plan(
+                candidate=candidate,
+                worker=workers[worker_idx],
+                task=task,
+                start_time=start_time,
+                service_time=actual_service_time,
+                task_model=task_model,
+                motion_plan=selected_motion,
+            )
         workers[worker_idx]["available_at"] = end_time
         workers[worker_idx]["task_start"] = start_time
         workers[worker_idx]["task_end"] = end_time
         workers[worker_idx]["task"] = task
         workers[worker_idx]["reservation"] = reservation_plan
+        total_shared_zone_occupied_time += (
+            (reservation_plan["pick_end"] - reservation_plan["pick_start"])
+            + (reservation_plan["place_end"] - reservation_plan["place_start"])
+        )
+        total_corridor_occupied_time += (
+            reservation_plan["transfer_end"] - reservation_plan["transfer_start"]
+        ) * float(reservation_plan.get("shared_volume_exposure", 1.0))
+        archetype_name = str(reservation_plan.get("archetype", "direct_corridor"))
+        motion_archetype_counts[archetype_name] = motion_archetype_counts.get(archetype_name, 0) + 1
+        motion_shared_volume_total += float(reservation_plan.get("shared_volume_exposure", 1.0))
+        motion_local_zone_total += float(reservation_plan.get("local_zone_exposure", 0.0))
+        motion_blocked_release_risk_total += float(reservation_plan.get("blocked_release_risk", 0.0))
+        motion_packaging_risk_total += float(reservation_plan.get("packaging_violation_risk", 0.0))
+        motion_stiffness_total += float(reservation_plan.get("manifold_stiffness", 0.0))
+        if not direct_only:
+            reservation_table.append(reservation_plan)
 
     throughput = completed / horizon
     utilisation = min(1.0, total_busy_time / max(1e-9, len(workers) * horizon))
@@ -162,11 +248,26 @@ def run_coordination_sim(
     shared_zone_pressure = total_shared_zone_delay / max(0.1, arrivals * max(0.1, avg_service_time))
     corridor_pressure = total_corridor_delay / max(0.1, arrivals * max(0.1, avg_service_time))
     interference_pressure = interference_events / max(1, arrivals * len(workers))
+    shared_zone_occupied_fraction = total_shared_zone_occupied_time / max(0.1, len(workers) * horizon)
+    corridor_occupied_fraction = total_corridor_occupied_time / max(0.1, len(workers) * horizon)
+    stiffness_pressure = min(1.0, motion_stiffness_total / max(1, arrivals))
+    non_direct_count = sum(
+        count for archetype, count in motion_archetype_counts.items() if archetype != "direct_corridor"
+    )
+    selected_archetype = max(
+        motion_archetype_counts,
+        key=motion_archetype_counts.get,
+        default="direct_corridor" if direct_only else "none",
+    )
     conflict_penalty = min(
         1.0,
-        0.4 * (shared_zone_pressure / (1.0 + shared_zone_pressure))
-        + 0.4 * (corridor_pressure / (1.0 + corridor_pressure))
-        + 0.2 * interference_pressure,
+        0.25 * (shared_zone_pressure / (1.0 + shared_zone_pressure))
+        + 0.25 * (corridor_pressure / (1.0 + corridor_pressure))
+        + 0.15 * interference_pressure
+        + 0.15 * min(1.0, shared_zone_occupied_fraction)
+        + 0.15 * min(1.0, corridor_occupied_fraction)
+        + 0.05 * min(1.0, blocked_release_events / max(1, arrivals)),
+        + 0.16 * stiffness_pressure,
     )
 
     return CoordinationResult(
@@ -192,6 +293,22 @@ def run_coordination_sim(
         corridor_delay_s=round(total_corridor_delay / max(1, arrivals), 6),
         shared_zone_conflicts=int(shared_zone_conflicts),
         corridor_conflicts=int(corridor_conflicts),
+        pick_zone_delay_s=round(total_pick_zone_delay / max(1, arrivals), 6),
+        place_zone_delay_s=round(total_place_zone_delay / max(1, arrivals), 6),
+        pick_zone_conflicts=int(pick_zone_conflicts),
+        place_zone_conflicts=int(place_zone_conflicts),
+        blocked_release_events=int(blocked_release_events),
+        shared_zone_occupied_fraction=round(shared_zone_occupied_fraction, 6),
+        corridor_occupied_fraction=round(corridor_occupied_fraction, 6),
+        motion_archetype_selection_counts={key: int(value) for key, value in sorted(motion_archetype_counts.items())},
+        motion_non_direct_selection_rate=round(non_direct_count / max(1, arrivals), 6),
+        motion_shared_volume_exposure_mean=round(motion_shared_volume_total / max(1, arrivals), 6),
+        motion_local_zone_exposure_mean=round(motion_local_zone_total / max(1, arrivals), 6),
+        motion_blocked_release_risk_mean=round(motion_blocked_release_risk_total / max(1, arrivals), 6),
+        motion_packaging_violation_risk_mean=round(motion_packaging_risk_total / max(1, arrivals), 6),
+        motion_selected_archetype=selected_archetype,
+        motion_manifold_stiffness_mean=round(motion_stiffness_total / max(1, arrivals), 6),
+        coordination_warp_events_count=int(warp_events_count),
     )
 
 
@@ -202,63 +319,81 @@ def _select_worker(
     trajectory_time_s: float,
     arrival_time: float,
     task_model: dict[str, Any],
-) -> tuple[int, float]:
+    reservation_table: list[dict[str, Any]],
+) -> tuple[int, float, Any | None]:
     best_idx = 0
     best_finish = float("inf")
+    best_objective = float("inf")
     best_service = max(0.05, trajectory_time_s)
+    best_motion = None
+    if direct_corridor_only(task_model):
+        for idx, worker in enumerate(workers):
+            service_time, motion_plan = _service_time(candidate, worker, task, trajectory_time_s, task_model)
+            predicted_start = max(arrival_time, float(worker["available_at"]))
+            predicted_finish = predicted_start + service_time
+            if predicted_finish < best_finish:
+                best_idx = idx
+                best_finish = predicted_finish
+                best_service = service_time
+                best_motion = motion_plan
+        return (best_idx, best_service, best_motion)
     for idx, worker in enumerate(workers):
-        service_time = _service_time(candidate, worker, task, trajectory_time_s, task_model)
+        service_time, motion_plan = _service_time(candidate, worker, task, trajectory_time_s, task_model)
         predicted_start = max(arrival_time, float(worker["available_at"]))
-        predicted_finish = predicted_start + service_time
-        if predicted_finish < best_finish:
+        reservation_metrics = _preview_reservation_load(
+            candidate=candidate,
+            reservation_table=reservation_table,
+            worker=worker,
+            task=task,
+            proposed_start=predicted_start,
+            service_time=service_time,
+            task_model=task_model,
+            motion_plan=motion_plan,
+        )
+        predicted_finish = predicted_start + service_time + float(reservation_metrics["reservation_delay"])
+        predicted_objective = predicted_finish + 0.15 * float(
+            reservation_metrics.get("conflict_load", 0.0)
+        )
+        if predicted_objective < best_objective or (
+            predicted_objective <= best_objective + 1e-9 and predicted_finish < best_finish
+        ):
             best_idx = idx
             best_finish = predicted_finish
+            best_objective = predicted_objective
             best_service = service_time
-    return (best_idx, best_service)
+            best_motion = motion_plan
+    return (best_idx, best_service, best_motion)
 
 
 def _resolve_reservations(
     candidate: dict[str, Any],
-    workers: list[dict[str, Any]],
-    worker_idx: int,
+    reservation_table: list[dict[str, Any]],
+    worker: dict[str, Any],
     task: dict[str, Any],
     proposed_start: float,
     service_time: float,
     task_model: dict[str, Any],
+    motion_plan: Any | None = None,
+    commit: bool = True,
 ) -> tuple[float, dict[str, float | int]]:
-    worker = workers[worker_idx]
     start_time = proposed_start
+    conflict_gain = _coordination_conflict_gain(candidate)
     total_shared_zone_delay = 0.0
     total_corridor_delay = 0.0
+    total_pick_zone_delay = 0.0
+    total_place_zone_delay = 0.0
     shared_zone_conflicts = 0
     corridor_conflicts = 0
+    pick_zone_conflicts = 0
+    place_zone_conflicts = 0
     interference_events = 0
-    for _ in range(len(workers) + 6):
-        plan = _reservation_plan(candidate, worker, task, start_time, service_time, task_model)
-        next_start = start_time
-        best_shared_delay = 0.0
-        best_corridor_delay = 0.0
-        shared_hit = False
-        corridor_hit = False
-        local_interference = 0
-        for idx, other in enumerate(workers):
-            if idx == worker_idx or other["reservation"] is None:
-                continue
-            other_plan = other["reservation"]
-            if float(other["task_end"]) <= start_time:
-                continue
-            conflict = _reservation_conflict(candidate, worker, other, plan, other_plan, task_model)
-            if not conflict["conflict"]:
-                continue
-            local_interference += 1
-            next_start = max(next_start, start_time + float(conflict["delay_to_release"]))
-            if float(conflict["shared_zone_delay"]) > 0.0:
-                best_shared_delay = max(best_shared_delay, float(conflict["shared_zone_delay"]))
-                shared_hit = True
-            if float(conflict["corridor_delay"]) > 0.0:
-                best_corridor_delay = max(best_corridor_delay, float(conflict["corridor_delay"]))
-                corridor_hit = True
-        if next_start <= start_time + 1e-9:
+    blocked_release_events = 0
+    warp_events = 0
+    conflict_load = 0.0
+    plan = _reservation_plan(candidate, worker, task, start_time, service_time, task_model, motion_plan=motion_plan)
+    for _ in range(len(reservation_table) + 6):
+        conflicts = _detect_reservation_conflicts(plan, reservation_table, task_model)
+        if not conflicts:
             return (
                 start_time,
                 {
@@ -267,17 +402,50 @@ def _resolve_reservations(
                     "corridor_delay": round(total_corridor_delay, 6),
                     "shared_zone_conflicts": shared_zone_conflicts,
                     "corridor_conflicts": corridor_conflicts,
+                    "pick_zone_delay": round(total_pick_zone_delay, 6),
+                    "place_zone_delay": round(total_place_zone_delay, 6),
+                    "pick_zone_conflicts": pick_zone_conflicts,
+                    "place_zone_conflicts": place_zone_conflicts,
+                    "blocked_release_events": blocked_release_events,
                     "interference_events": interference_events,
+                    "warp_events": warp_events,
+                    "conflict_load": round(conflict_load, 6),
                 },
             )
-        start_time = next_start
-        total_shared_zone_delay += best_shared_delay
-        total_corridor_delay += best_corridor_delay
-        interference_events += local_interference
-        if shared_hit:
-            shared_zone_conflicts += 1
-        if corridor_hit:
-            corridor_conflicts += 1
+        updated = False
+        for conflict in conflicts:
+            interference_events += conflict_gain
+            conflict_load += float(conflict.get("severity", 0.0))
+            total_shared_zone_delay += float(conflict["shared_zone_delay"])
+            total_corridor_delay += float(conflict["corridor_delay"])
+            total_pick_zone_delay += float(conflict["pick_zone_delay"])
+            total_place_zone_delay += float(conflict["place_zone_delay"])
+            if float(conflict["shared_zone_delay"]) > 0.0:
+                shared_zone_conflicts += conflict_gain
+            if float(conflict["corridor_delay"]) > 0.0:
+                corridor_conflicts += conflict_gain
+            if float(conflict["pick_zone_delay"]) > 0.0:
+                pick_zone_conflicts += conflict_gain
+            if float(conflict["place_zone_delay"]) > 0.0:
+                place_zone_conflicts += conflict_gain
+            blocked_release_events += int(conflict["blocked_release"])
+            negotiated_plan, negotiation = _negotiate_reservation_conflict(
+                plan=plan,
+                other_plan=conflict["other_plan"],
+                conflict=conflict,
+                task_model=task_model,
+            )
+            plan = negotiated_plan
+            start_time = float(plan["pick_start"])
+            if int(negotiation.get("warp_events", 0)) > 0:
+                warp_events += int(negotiation["warp_events"])
+            if float(negotiation.get("delay_added", 0.0)) > 0.0:
+                updated = True
+        if not updated and all(int(conflict.get("warp_only_resolved", 0)) > 0 for conflict in conflicts):
+            break
+        if not updated:
+            start_time += max(0.01, max(float(conflict["delay_to_release"]) for conflict in conflicts))
+            plan = _reservation_plan(candidate, worker, task, start_time, service_time, task_model, motion_plan=motion_plan)
     return (
         start_time,
         {
@@ -286,12 +454,229 @@ def _resolve_reservations(
             "corridor_delay": round(total_corridor_delay, 6),
             "shared_zone_conflicts": shared_zone_conflicts,
             "corridor_conflicts": corridor_conflicts,
+            "pick_zone_delay": round(total_pick_zone_delay, 6),
+            "place_zone_delay": round(total_place_zone_delay, 6),
+            "pick_zone_conflicts": pick_zone_conflicts,
+            "place_zone_conflicts": place_zone_conflicts,
+            "blocked_release_events": blocked_release_events,
             "interference_events": interference_events,
+            "warp_events": warp_events,
+            "conflict_load": round(conflict_load, 6),
+        },
+    )
+
+
+def _preview_reservation_load(
+    *,
+    candidate: dict[str, Any],
+    reservation_table: list[dict[str, Any]],
+    worker: dict[str, Any],
+    task: dict[str, Any],
+    proposed_start: float,
+    service_time: float,
+    task_model: dict[str, Any],
+    motion_plan: Any | None,
+) -> dict[str, float]:
+    preview_plan = _reservation_plan(
+        candidate,
+        worker,
+        task,
+        proposed_start,
+        service_time,
+        task_model,
+        motion_plan=motion_plan,
+    )
+    active = [
+        item
+        for item in reservation_table[-16:]
+        if float(item["release_time"]) > proposed_start and float(item["pick_start"]) < preview_plan["place_end"]
+    ]
+    conflicts = _detect_reservation_conflicts(preview_plan, active, task_model)
+    if not conflicts:
+        return {"reservation_delay": 0.0, "conflict_load": 0.0}
+    best_delay = max(float(conflict["delay_to_release"]) for conflict in conflicts)
+    conflict_load = sum(float(conflict.get("severity", 0.0)) for conflict in conflicts)
+    return {
+        "reservation_delay": round(best_delay, 6),
+        "conflict_load": round(conflict_load, 6),
+    }
+
+
+def _resolve_direct_reservations_fast_workers(
+    *,
+    candidate: dict[str, Any],
+    workers: list[dict[str, Any]],
+    worker_idx: int,
+    task: dict[str, Any],
+    proposed_start: float,
+    service_time: float,
+    task_model: dict[str, Any],
+) -> tuple[float, dict[str, float | int]]:
+    start_time = proposed_start
+    total_shared_zone_delay = 0.0
+    total_corridor_delay = 0.0
+    total_pick_zone_delay = 0.0
+    total_place_zone_delay = 0.0
+    shared_zone_conflicts = 0
+    corridor_conflicts = 0
+    pick_zone_conflicts = 0
+    place_zone_conflicts = 0
+    interference_events = 0
+    blocked_release_events = 0
+    conflict_gain = _coordination_conflict_gain(candidate)
+    worker = workers[worker_idx]
+    for _ in range(len(workers) + 4):
+        plan = _reservation_plan_direct_fast(candidate, worker, task, start_time, service_time, task_model)
+        next_start = start_time
+        shared_hit = False
+        corridor_hit = False
+        for idx, other in enumerate(workers):
+            if idx == worker_idx or other.get("reservation") is None:
+                continue
+            other_plan = other["reservation"]
+            if float(other_plan["release_time"]) <= start_time:
+                continue
+            conflict = _reservation_conflict(candidate, worker, other, plan, other_plan, task_model)
+            if not conflict["conflict"]:
+                continue
+            interference_events += conflict_gain
+            next_start = max(next_start, start_time + float(conflict["delay_to_release"]))
+            total_shared_zone_delay += float(conflict["shared_zone_delay"])
+            total_corridor_delay += float(conflict["corridor_delay"])
+            total_pick_zone_delay += float(conflict["pick_zone_delay"])
+            total_place_zone_delay += float(conflict["place_zone_delay"])
+            if float(conflict["shared_zone_delay"]) > 0.0:
+                shared_zone_conflicts += conflict_gain
+                shared_hit = True
+            if float(conflict["corridor_delay"]) > 0.0:
+                corridor_conflicts += conflict_gain
+                corridor_hit = True
+            if float(conflict["pick_zone_delay"]) > 0.0:
+                pick_zone_conflicts += conflict_gain
+            if float(conflict["place_zone_delay"]) > 0.0:
+                place_zone_conflicts += conflict_gain
+            blocked_release_events += int(conflict["blocked_release"])
+        if next_start <= start_time + 1e-9:
+            break
+        if not shared_hit and not corridor_hit:
+            break
+        start_time = next_start
+    return (
+        start_time,
+        {
+            "reservation_delay": round((start_time - proposed_start), 6),
+            "shared_zone_delay": round(total_shared_zone_delay, 6),
+            "corridor_delay": round(total_corridor_delay, 6),
+            "shared_zone_conflicts": shared_zone_conflicts,
+            "corridor_conflicts": corridor_conflicts,
+            "pick_zone_delay": round(total_pick_zone_delay, 6),
+            "place_zone_delay": round(total_place_zone_delay, 6),
+            "pick_zone_conflicts": pick_zone_conflicts,
+            "place_zone_conflicts": place_zone_conflicts,
+            "blocked_release_events": blocked_release_events,
+            "interference_events": interference_events,
+            "warp_events": 0,
+            "conflict_load": round(total_shared_zone_delay + total_corridor_delay, 6),
         },
     )
 
 
 def _reservation_plan(
+    candidate: dict[str, Any],
+    worker: dict[str, Any],
+    task: dict[str, Any],
+    start_time: float,
+    service_time: float,
+    task_model: dict[str, Any],
+    motion_plan: Any | None = None,
+) -> dict[str, Any]:
+    if motion_plan is not None:
+        pick_fraction, transfer_fraction, place_fraction = tuple(getattr(motion_plan, "phase_profile", _phase_profile(candidate)))
+    else:
+        pick_fraction, transfer_fraction, place_fraction = _phase_profile(candidate)
+    pick_duration = max(0.05, service_time * pick_fraction)
+    transfer_duration = max(0.08, service_time * transfer_fraction)
+    place_duration = max(0.05, service_time * place_fraction)
+    total = pick_duration + transfer_duration + place_duration
+    if total > 0.0 and abs(total - service_time) > 1e-9:
+        scale = service_time / total
+        pick_duration *= scale
+        transfer_duration *= scale
+        place_duration *= scale
+    pick_point = (task["pick"][0], task["pick"][1], float(task["pick_height_m"]))
+    place_point = (task["place"][0], task["place"][1], float(task["place_height_m"]))
+    if motion_plan is not None:
+        transfer_polyline = tuple(tuple(point) for point in getattr(motion_plan, "waypoints", (pick_point, place_point)))
+        transfer_mid = transfer_polyline[min(len(transfer_polyline) - 1, len(transfer_polyline) // 2)]
+        shared_volume_exposure = float(getattr(motion_plan, "shared_volume_exposure", 1.0))
+        local_zone_exposure = float(getattr(motion_plan, "local_zone_exposure", 0.0))
+        blocked_release_risk = float(getattr(motion_plan, "blocked_release_risk", 0.0))
+        packaging_violation_risk = float(getattr(motion_plan, "packaging_violation_risk", 0.0))
+        clearance_margin = float(getattr(motion_plan, "clearance_margin", 0.0))
+        zone_exposure_map = dict(getattr(motion_plan, "zone_exposure_map", {}))
+        archetype = str(getattr(motion_plan, "archetype", "direct_corridor"))
+    else:
+        transfer_mid = (
+            0.5 * (pick_point[0] + place_point[0]),
+            0.5 * (pick_point[1] + place_point[1]),
+            0.5 * (pick_point[2] + place_point[2]) + _vertical_relief(candidate, task_model),
+        )
+        transfer_polyline = (pick_point, transfer_mid, place_point)
+        shared_volume_exposure = 1.0
+        local_zone_exposure = 0.0
+        blocked_release_risk = 0.0
+        packaging_violation_risk = 0.0
+        clearance_margin = 0.0
+        zone_exposure_map = {
+            "source_local": round(pick_fraction, 6),
+            "destination_local": round(place_fraction, 6),
+            "shared_corridor": round(transfer_fraction, 6),
+            "high_clearance": 0.0,
+            "safe_shell": 0.0,
+            "congested_release_band": round(place_fraction, 6),
+        }
+        archetype = "direct_corridor"
+    pick_end = start_time + pick_duration
+    transfer_end = pick_end + transfer_duration
+    place_end = transfer_end + place_duration
+    dynamic = _dynamic_reservation_state(candidate, task_model, transfer_polyline, transfer_duration, motion_plan)
+    return {
+        "pick_start": start_time,
+        "pick_end": pick_end,
+        "transfer_start": pick_end,
+        "transfer_end": transfer_end,
+        "place_start": transfer_end,
+        "place_end": place_end,
+        "release_time": place_end,
+        "pick_point": pick_point,
+        "place_point": place_point,
+        "transfer_mid": transfer_mid,
+        "transfer_polyline": transfer_polyline,
+        "worker_anchor": (float(worker["anchor_x"]), float(worker["anchor_y"])),
+        "worker_point": (float(worker["anchor_x"]), float(worker["anchor_y"]), _vertical_relief(candidate, task_model)),
+        "archetype": archetype,
+        "shared_volume_exposure": shared_volume_exposure,
+        "local_zone_exposure": local_zone_exposure,
+        "blocked_release_risk": blocked_release_risk,
+        "packaging_violation_risk": packaging_violation_risk,
+        "clearance_margin": clearance_margin,
+        "zone_exposure_map": zone_exposure_map,
+        "motion_plan": motion_plan,
+        "transfer_duration": transfer_duration,
+        "buffer_radius_m": dynamic["buffer_radius_m"],
+        "buffer_forward_extension_m": dynamic["buffer_forward_extension_m"],
+        "avg_speed_m_per_s": dynamic["avg_speed_m_per_s"],
+        "traction_ratio": dynamic["traction_ratio"],
+        "manifold_stiffness": dynamic["manifold_stiffness"],
+        "warp_compression": 0.0,
+        "shape_warped": False,
+        "reservation_vector": dynamic["reservation_vector"],
+        "candidate_family": str(candidate.get("family", "")),
+        "candidate_params": dict(candidate.get("parameters", {})),
+    }
+
+
+def _reservation_plan_direct_fast(
     candidate: dict[str, Any],
     worker: dict[str, Any],
     task: dict[str, Any],
@@ -316,6 +701,14 @@ def _reservation_plan(
         0.5 * (pick_point[1] + place_point[1]),
         0.5 * (pick_point[2] + place_point[2]) + _vertical_relief(candidate, task_model),
     )
+    profile = _direct_candidate_profile(
+        (
+            str(candidate.get("family", "")),
+            int(candidate.get("mover_count", 1)),
+            tuple(sorted((str(key), float(value)) for key, value in candidate.get("parameters", {}).items())),
+            _range_mean(task_model.get("diameter_mm", (0.0, 0.0))),
+        )
+    )
     pick_end = start_time + pick_duration
     transfer_end = pick_end + transfer_duration
     place_end = transfer_end + place_duration
@@ -330,9 +723,308 @@ def _reservation_plan(
         "pick_point": pick_point,
         "place_point": place_point,
         "transfer_mid": transfer_mid,
+        "transfer_polyline": (pick_point, transfer_mid, place_point),
         "worker_anchor": (float(worker["anchor_x"]), float(worker["anchor_y"])),
         "worker_point": (float(worker["anchor_x"]), float(worker["anchor_y"]), _vertical_relief(candidate, task_model)),
+        "archetype": "direct_corridor",
+        "shared_volume_exposure": 1.0,
+        "local_zone_exposure": 0.0,
+        "blocked_release_risk": 0.0,
+        "packaging_violation_risk": 0.0,
+        "clearance_margin": 0.0,
+        "zone_exposure_map": {
+            "source_local": round(pick_fraction, 6),
+            "destination_local": round(place_fraction, 6),
+            "shared_corridor": round(transfer_fraction, 6),
+            "high_clearance": 0.0,
+            "safe_shell": 0.0,
+            "congested_release_band": round(place_fraction, 6),
+        },
+        "motion_plan": None,
+        "transfer_duration": transfer_duration,
+        "buffer_radius_m": float(profile["buffer_radius_m"]),
+        "buffer_forward_extension_m": float(profile["buffer_forward_extension_m"]),
+        "avg_speed_m_per_s": float(profile["avg_speed_m_per_s"]),
+        "traction_ratio": float(profile["traction_ratio"]),
+        "manifold_stiffness": float(profile["manifold_stiffness"]),
+        "warp_compression": 0.0,
+        "shape_warped": False,
+        "reservation_vector": _polyline_direction_3d((pick_point, transfer_mid, place_point)),
+        "candidate_family": str(candidate.get("family", "")),
+        "candidate_params": dict(candidate.get("parameters", {})),
     }
+
+
+@lru_cache(maxsize=256)
+def _direct_candidate_profile(signature: tuple) -> dict[str, float]:
+    family, mover_count, params_items, diameter_mean = signature
+    candidate = {"family": family, "mover_count": mover_count, "parameters": dict(params_items)}
+    profile = _candidate_dynamic_profile((family, mover_count, params_items))
+    buffer_radius = float(profile["reference_radius_m"]) + 0.0006 * float(diameter_mean)
+    if family == "gantry_multi_head":
+        buffer_radius *= 1.0 + 0.9 * max(0.0, 0.18 - float(candidate["parameters"].get("head_spacing_m", 0.18)))
+    elif family == "cartesian_multi_arm":
+        buffer_radius *= 1.0 + 0.6 * max(0.0, 0.24 - float(candidate["parameters"].get("arm_spacing_m", 0.24)))
+    elif family == "rod_link_grabber_array":
+        buffer_radius *= 1.0 + 0.5 * max(0.0, 0.5 - float(candidate["parameters"].get("pivot_spacing_m", 0.5)))
+    stiffness = _compute_manifold_stiffness(
+        packaging_risk=0.0,
+        clearance_margin=0.0,
+        traction_ratio=0.25,
+        family=family,
+    )
+    return {
+        "buffer_radius_m": round(max(0.06, buffer_radius), 6),
+        "buffer_forward_extension_m": round(0.18 + 0.02 * max(0, mover_count - 1), 6),
+        "avg_speed_m_per_s": 1.0,
+        "traction_ratio": 0.25,
+        "manifold_stiffness": round(stiffness, 6),
+    }
+
+
+def _dynamic_reservation_state(
+    candidate: dict[str, Any],
+    task_model: dict[str, Any],
+    transfer_polyline: tuple[tuple[float, float, float], ...],
+    transfer_duration: float,
+    motion_plan: Any | None,
+) -> dict[str, float | tuple[float, float, float]]:
+    params = candidate.get("parameters", {})
+    family = str(candidate.get("family", ""))
+    profile = _candidate_dynamic_profile(
+        (
+            family,
+            int(candidate.get("mover_count", 1)),
+            tuple(sorted((str(key), float(value)) for key, value in params.items())),
+        )
+    )
+    path_length = _polyline_length_3d(transfer_polyline)
+    avg_speed = path_length / max(0.08, transfer_duration)
+    direction = _polyline_direction_3d(transfer_polyline)
+    buffer_forward_extension = (
+        avg_speed * float(profile["control_latency_s"])
+        + (avg_speed * avg_speed) / max(1.0, 2.0 * float(profile["max_deceleration_m_per_s2"]))
+    )
+    object_radius = 0.0006 * _range_mean(task_model.get("diameter_mm", (0.0, 0.0)))
+    buffer_radius = max(0.06, float(profile["reference_radius_m"]) + object_radius)
+    if family == "gantry_multi_head":
+        buffer_radius *= 1.0 + 0.9 * max(0.0, 0.18 - float(params.get("head_spacing_m", 0.18)))
+    elif family == "cartesian_multi_arm":
+        buffer_radius *= 1.0 + 0.6 * max(0.0, 0.24 - float(params.get("arm_spacing_m", 0.24)))
+    elif family == "rod_link_grabber_array":
+        buffer_radius *= 1.0 + 0.5 * max(0.0, 0.5 - float(params.get("pivot_spacing_m", 0.5)))
+    transfer_accel = min(
+        float(task_model.get("max_effector_acceleration_m_per_s2", 1.0)),
+        4.0 * path_length / max(0.05, transfer_duration * transfer_duration),
+    )
+    traction_capacity = max(1e-6, float(profile["traction_capacity_n"]))
+    traction_demand = float(profile["mass_kg"]) * transfer_accel
+    traction_ratio = traction_demand / traction_capacity
+    packaging_risk = float(getattr(motion_plan, "packaging_violation_risk", 0.0)) if motion_plan is not None else 0.0
+    clearance_margin = float(getattr(motion_plan, "clearance_margin", 0.0)) if motion_plan is not None else 0.0
+    stiffness = _compute_manifold_stiffness(
+        packaging_risk=packaging_risk,
+        clearance_margin=clearance_margin,
+        traction_ratio=traction_ratio,
+        family=str(candidate.get("family", "")),
+    )
+    if family == "gantry_multi_head":
+        stiffness *= 1.0 + 0.6 * max(0.0, 0.18 - float(params.get("head_spacing_m", 0.18)))
+    elif family == "cartesian_multi_arm":
+        stiffness *= 1.0 + 0.4 * max(0.0, 0.24 - float(params.get("arm_spacing_m", 0.24)))
+    elif family == "rod_link_grabber_array":
+        stiffness *= 1.0 + 0.3 * max(0.0, 0.5 - float(params.get("pivot_spacing_m", 0.5)))
+    return {
+        "buffer_radius_m": round(buffer_radius, 6),
+        "buffer_forward_extension_m": round(buffer_forward_extension, 6),
+        "avg_speed_m_per_s": round(avg_speed, 6),
+        "traction_ratio": round(traction_ratio, 6),
+        "manifold_stiffness": round(stiffness, 6),
+        "reservation_vector": direction,
+    }
+
+
+@lru_cache(maxsize=256)
+def _candidate_dynamic_profile(signature: tuple) -> dict[str, float]:
+    family, mover_count, params_items = signature
+    geometry = build_motion_actuator_geometry(
+        {
+            "family": family,
+            "mover_count": mover_count,
+            "parameters": dict(params_items),
+        }
+    )
+    swept = geometry.swept_volume()
+    return {
+        "reference_radius_m": float(swept.reference_radius_m),
+        "mass_kg": float(geometry.morphology.mass_kg),
+        "control_latency_s": float(geometry.state.anchor.control_latency_s),
+        "max_deceleration_m_per_s2": float(geometry.state.anchor.max_deceleration_m_per_s2),
+        "traction_capacity_n": float(geometry.state.anchor.traction_mu * abs(geometry.state.anchor.normal_force[2])),
+    }
+
+
+def _compute_manifold_stiffness(
+    *,
+    packaging_risk: float,
+    clearance_margin: float,
+    traction_ratio: float,
+    family: str,
+) -> float:
+    family_bias = {
+        "cartesian_multi_arm": 1.05,
+        "rod_link_grabber_array": 0.92,
+        "gantry_multi_head": 1.12,
+    }.get(family, 1.0)
+    manipulability_proxy = max(0.08, 1.15 - 0.45 * max(0.0, clearance_margin) + 0.35 * packaging_risk)
+    return family_bias * (0.7 * (1.0 / manipulability_proxy) + 0.9 * max(0.0, traction_ratio))
+
+
+def _detect_reservation_conflicts(
+    plan: dict[str, Any],
+    reservation_table: list[dict[str, Any]],
+    task_model: dict[str, Any],
+) -> list[dict[str, Any]]:
+    conflicts: list[dict[str, Any]] = []
+    for other_plan in reservation_table:
+        if float(other_plan["release_time"]) <= float(plan["pick_start"]):
+            continue
+        candidate_meta = {
+            "family": plan.get("candidate_family", ""),
+            "parameters": plan.get("candidate_params", {}),
+        }
+        conflict = _reservation_conflict(
+            candidate_meta,
+            {"mover_idx": -1},
+            {"mover_idx": -2},
+            plan,
+            other_plan,
+            task_model,
+        )
+        if not conflict["conflict"]:
+            continue
+        path_distance = _polyline_distance_3d(
+            tuple(plan.get("transfer_polyline", (plan["pick_point"], plan["place_point"]))),
+            tuple(other_plan.get("transfer_polyline", (other_plan["pick_point"], other_plan["place_point"]))),
+        )
+        buffer_gap = float(plan.get("buffer_radius_m", 0.08)) + float(other_plan.get("buffer_radius_m", 0.08))
+        severity = max(0.0, buffer_gap - path_distance) + float(conflict["shared_zone_delay"]) + 0.5 * float(conflict["corridor_delay"])
+        conflicts.append(
+            {
+                **conflict,
+                "other_plan": other_plan,
+                "path_distance": path_distance,
+                "buffer_gap": buffer_gap,
+                "severity": severity,
+                "warp_only_resolved": 0,
+            }
+        )
+    conflicts.sort(key=lambda item: float(item["severity"]), reverse=True)
+    return conflicts
+
+
+def _negotiate_reservation_conflict(
+    *,
+    plan: dict[str, Any],
+    other_plan: dict[str, Any],
+    conflict: dict[str, Any],
+    task_model: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, float | int]]:
+    stiffness_i = max(1e-6, float(plan.get("manifold_stiffness", 1.0)))
+    stiffness_j = max(1e-6, float(other_plan.get("manifold_stiffness", 1.0)))
+    weight_i = stiffness_j / (stiffness_i + stiffness_j)
+    adjusted = dict(plan)
+    warp_events = 0
+    delay_added = 0.0
+    lateral_shift = _conflict_lateral_shift(plan, other_plan, conflict, weight_i)
+    if lateral_shift > 1e-6:
+        adjusted = _shift_transfer_polyline(adjusted, other_plan, lateral_shift)
+        adjusted["manifold_stiffness"] = round(
+            float(adjusted.get("manifold_stiffness", stiffness_i)) * (1.0 + 0.08 * lateral_shift),
+            6,
+        )
+    if _plans_still_conflict(adjusted, other_plan, task_model):
+        traction_ratio = float(adjusted.get("traction_ratio", 0.0))
+        if traction_ratio < 0.92:
+            compression = min(0.32, 0.08 + 0.22 * weight_i)
+            adjusted["warp_compression"] = round(
+                min(0.5, float(adjusted.get("warp_compression", 0.0)) + compression),
+                6,
+            )
+            adjusted["shape_warped"] = True
+            adjusted["buffer_radius_m"] = round(
+                max(0.04, float(adjusted.get("buffer_radius_m", 0.08)) * (1.0 - adjusted["warp_compression"])),
+                6,
+            )
+            adjusted["shared_volume_exposure"] = round(
+                max(0.1, float(adjusted.get("shared_volume_exposure", 1.0)) * (1.0 - 0.45 * adjusted["warp_compression"])),
+                6,
+            )
+            warp_events = 1
+        if _plans_still_conflict(adjusted, other_plan, task_model):
+            delay_added = max(0.0, float(conflict["delay_to_release"])) * max(0.2, 1.0 - 0.5 * weight_i)
+            adjusted = _delay_plan(adjusted, delay_added)
+    if not _plans_still_conflict(adjusted, other_plan, task_model) and delay_added <= 1e-9 and warp_events > 0:
+        conflict["warp_only_resolved"] = 1
+    return adjusted, {"warp_events": warp_events, "delay_added": round(delay_added, 6)}
+
+
+def _conflict_lateral_shift(
+    plan: dict[str, Any],
+    other_plan: dict[str, Any],
+    conflict: dict[str, Any],
+    responsibility: float,
+) -> float:
+    deficit = max(0.0, float(conflict.get("buffer_gap", 0.0)) - float(conflict.get("path_distance", 0.0)))
+    shared_overlap = min(
+        float(plan.get("shared_volume_exposure", 1.0)),
+        float(other_plan.get("shared_volume_exposure", 1.0)),
+    )
+    stiffness_penalty = min(1.0, float(plan.get("manifold_stiffness", 1.0)) / max(1e-6, float(other_plan.get("manifold_stiffness", 1.0)) + float(plan.get("manifold_stiffness", 1.0))))
+    return max(0.0, deficit * (0.5 + 0.35 * shared_overlap) * responsibility * (1.0 - 0.5 * stiffness_penalty))
+
+
+def _shift_transfer_polyline(
+    plan: dict[str, Any],
+    other_plan: dict[str, Any],
+    lateral_shift: float,
+) -> dict[str, Any]:
+    current = tuple(plan.get("transfer_polyline", (plan["pick_point"], plan["place_point"])))
+    other = tuple(other_plan.get("transfer_polyline", (other_plan["pick_point"], other_plan["place_point"])))
+    shift_vec = _avoidance_shift_vector(current, other, lateral_shift)
+    shifted = []
+    for idx, point in enumerate(current):
+        if idx == 0 or idx == len(current) - 1:
+            shifted.append(tuple(point))
+            continue
+        shifted.append((point[0] + shift_vec[0], point[1] + shift_vec[1], point[2] + shift_vec[2]))
+    updated = dict(plan)
+    updated["transfer_polyline"] = tuple(shifted)
+    updated["transfer_mid"] = shifted[min(len(shifted) - 1, len(shifted) // 2)]
+    return updated
+
+
+def _delay_plan(plan: dict[str, Any], delay: float) -> dict[str, Any]:
+    updated = dict(plan)
+    for key in ("pick_start", "pick_end", "transfer_start", "transfer_end", "place_start", "place_end", "release_time"):
+        updated[key] = float(updated[key]) + float(delay)
+    return updated
+
+
+def _plans_still_conflict(plan: dict[str, Any], other_plan: dict[str, Any], task_model: dict[str, Any]) -> bool:
+    candidate_meta = {
+        "family": plan.get("candidate_family", ""),
+        "parameters": plan.get("candidate_params", {}),
+    }
+    direct_conflict = _reservation_conflict(candidate_meta, {"mover_idx": -1}, {"mover_idx": -2}, plan, other_plan, task_model)
+    if not direct_conflict["conflict"]:
+        return False
+    path_distance = _polyline_distance_3d(
+        tuple(plan.get("transfer_polyline", (plan["pick_point"], plan["place_point"]))),
+        tuple(other_plan.get("transfer_polyline", (other_plan["pick_point"], other_plan["place_point"]))),
+    )
+    buffer_gap = float(plan.get("buffer_radius_m", 0.08)) + float(other_plan.get("buffer_radius_m", 0.08))
+    return path_distance < buffer_gap
 
 
 def _reservation_conflict(
@@ -345,11 +1037,16 @@ def _reservation_conflict(
 ) -> dict[str, float | bool]:
     shared_delay = 0.0
     corridor_delay = 0.0
+    pick_zone_delay = 0.0
+    place_zone_delay = 0.0
     buffer = _reservation_buffer(candidate, worker, other)
+    plan_radius = float(plan.get("buffer_radius_m", 0.08))
+    other_radius = float(other_plan.get("buffer_radius_m", 0.08))
 
     pick_overlap = _time_overlap(plan["pick_start"], plan["pick_end"], other_plan["pick_start"], other_plan["pick_end"])
-    if pick_overlap and _shared_zone_conflict(candidate, plan["pick_point"], other_plan["pick_point"], task_model):
-        shared_delay = max(shared_delay, other_plan["pick_end"] - plan["pick_start"] + buffer)
+    if pick_overlap and _shared_zone_conflict(candidate, plan["pick_point"], other_plan["pick_point"], task_model, plan_radius + other_radius):
+        pick_zone_delay = max(pick_zone_delay, other_plan["pick_end"] - plan["pick_start"] + buffer)
+        shared_delay = max(shared_delay, pick_zone_delay)
 
     place_overlap = _time_overlap(
         plan["place_start"],
@@ -357,8 +1054,9 @@ def _reservation_conflict(
         other_plan["place_start"],
         other_plan["place_end"],
     )
-    if place_overlap and _shared_zone_conflict(candidate, plan["place_point"], other_plan["place_point"], task_model):
-        shared_delay = max(shared_delay, other_plan["place_end"] - plan["place_start"] + buffer)
+    if place_overlap and _shared_zone_conflict(candidate, plan["place_point"], other_plan["place_point"], task_model, plan_radius + other_radius):
+        place_zone_delay = max(place_zone_delay, other_plan["place_end"] - plan["place_start"] + buffer)
+        shared_delay = max(shared_delay, place_zone_delay)
 
     transfer_overlap = _time_overlap(
         plan["transfer_start"],
@@ -366,8 +1064,16 @@ def _reservation_conflict(
         other_plan["transfer_start"],
         other_plan["transfer_end"],
     )
-    if transfer_overlap and _corridor_conflict(candidate, plan, other_plan, task_model):
-        corridor_delay = max(corridor_delay, other_plan["transfer_end"] - plan["transfer_start"] + buffer)
+    if transfer_overlap:
+        transfer_conflict = _corridor_conflict(candidate, plan, other_plan, task_model)
+        if transfer_conflict["conflict"]:
+            corridor_delay = max(
+                corridor_delay,
+                (
+                    other_plan["transfer_end"] - plan["transfer_start"] + buffer
+                )
+                * float(transfer_conflict["delay_scale"]),
+            )
 
     delay = max(0.0, shared_delay, corridor_delay)
     return {
@@ -375,6 +1081,13 @@ def _reservation_conflict(
         "delay_to_release": max(0.0, delay),
         "shared_zone_delay": max(0.0, shared_delay),
         "corridor_delay": max(0.0, corridor_delay),
+        "pick_zone_delay": max(0.0, pick_zone_delay),
+        "place_zone_delay": max(0.0, place_zone_delay),
+        "blocked_release": (
+            delay > 0.0
+            and float(other_plan["release_time"]) > float(plan["pick_start"])
+            and max(float(plan.get("blocked_release_risk", 0.0)), float(other_plan.get("blocked_release_risk", 0.0))) >= 0.2
+        ),
     }
 
 
@@ -384,7 +1097,7 @@ def _service_time(
     task: dict[str, Any],
     trajectory_time_s: float,
     task_model: dict[str, Any],
-) -> float:
+) -> tuple[float, Any | None]:
     pick_x, pick_y = task["pick"]
     place_x, place_y = task["place"]
     anchor_x = float(worker["anchor_x"])
@@ -414,6 +1127,7 @@ def _service_time(
         y_scale = 0.03 * max(0, int(candidate.get("mover_count", 1)) - 1)
         z_scale = 0.07
         mover_sync = 0.006 * max(0, int(params.get("head_count", 1)) - 1)
+        mover_sync += 0.12 * max(0.0, 0.18 - float(params.get("head_spacing_m", 0.18)))
     diameter_shift = _normalized_range_position(task.get("diameter_mm", 0.0), task_model.get("diameter_mm"))
     mass_shift = _normalized_range_position(task.get("mass_g", 0.0), task_model.get("mass_g"))
     diameter_sensitivity = float(handling.get("diameter_velocity_sensitivity", 0.0))
@@ -427,19 +1141,36 @@ def _service_time(
         handling_multiplier += 0.05 * max(0.0, diameter_shift - 0.35) * max(0.0, 1.0 - bruising_speed_scale)
     handling_multiplier = max(0.8, min(1.35, handling_multiplier))
     jitter_multiplier = max(0.75, 1.0 + float(task.get("service_jitter", 0.0)))
-    return max(
-        0.05,
-        (
-            trajectory_time_s
-            + lateral_scale * x_offset
-            + y_scale * y_offset
-            + z_scale * z_offset
-            + mover_sync
-            + settle_adjustment
+    if direct_corridor_only(task_model):
+        return (
+            max(
+                0.05,
+                (
+                    trajectory_time_s
+                    + lateral_scale * x_offset
+                    + y_scale * y_offset
+                    + z_scale * z_offset
+                    + mover_sync
+                    + settle_adjustment
+                )
+                * handling_multiplier
+                * jitter_multiplier,
+            ),
+            None,
         )
-        * handling_multiplier
-        * jitter_multiplier,
-    )
+
+    bundle = evaluate_transfer_motion(candidate=candidate, task_model=task_model, task=task, worker=worker)
+    motion_plan = bundle.selected
+    if motion_plan is None:
+        return (float("inf"), None)
+    service_time = (
+        motion_plan.travel_time_est
+        + 0.22 * motion_plan.reentry_cost
+        + 0.08 * motion_plan.blocked_release_risk
+        + mover_sync
+        + settle_adjustment
+    ) * handling_multiplier * jitter_multiplier
+    return (max(0.05, service_time), motion_plan)
 
 
 def _phase_profile(candidate: dict[str, Any]) -> tuple[float, float, float]:
@@ -463,11 +1194,30 @@ def _vertical_relief(candidate: dict[str, Any], task_model: dict[str, Any]) -> f
 
 def _reservation_buffer(candidate: dict[str, Any], worker: dict[str, Any], other: dict[str, Any]) -> float:
     base = 0.02
+    params = candidate.get("parameters", {})
+    family = str(candidate.get("family", ""))
     if worker["mover_idx"] == other["mover_idx"]:
         base += 0.025
-    if str(candidate.get("family", "")) == "rod_link_grabber_array":
+    if family == "rod_link_grabber_array":
         base += 0.01
+        base += 0.04 * max(0.0, 0.5 - float(params.get("pivot_spacing_m", 0.5)))
+    elif family == "gantry_multi_head":
+        base += 0.15 * max(0.0, 0.18 - float(params.get("head_spacing_m", 0.18)))
+    elif family == "cartesian_multi_arm":
+        base += 0.05 * max(0.0, 0.24 - float(params.get("arm_spacing_m", 0.24)))
     return base
+
+
+def _coordination_conflict_gain(candidate: dict[str, Any]) -> int:
+    params = candidate.get("parameters", {})
+    family = str(candidate.get("family", ""))
+    if family == "gantry_multi_head":
+        return max(1, int(round(1.0 + 8.0 * max(0.0, 0.18 - float(params.get("head_spacing_m", 0.18))))))
+    if family == "cartesian_multi_arm":
+        return max(1, int(round(1.0 + 5.0 * max(0.0, 0.24 - float(params.get("arm_spacing_m", 0.24))))))
+    if family == "rod_link_grabber_array":
+        return max(1, int(round(1.0 + 4.0 * max(0.0, 0.5 - float(params.get("pivot_spacing_m", 0.5))))))
+    return 1
 
 
 def _shared_zone_conflict(
@@ -475,9 +1225,10 @@ def _shared_zone_conflict(
     a: tuple[float, float, float],
     b: tuple[float, float, float],
     task_model: dict[str, Any],
+    buffer_radius: float = 0.0,
 ) -> bool:
     object_radius = 0.0006 * _range_mean(task_model.get("diameter_mm", (0.0, 0.0)))
-    required_gap = 0.16 + object_radius
+    required_gap = max(0.16 + object_radius, float(buffer_radius))
     family = str(candidate.get("family", ""))
     params = candidate.get("parameters", {})
     if family == "cartesian_multi_arm":
@@ -494,7 +1245,7 @@ def _corridor_conflict(
     plan: dict[str, Any],
     other_plan: dict[str, Any],
     task_model: dict[str, Any],
-) -> bool:
+) -> dict[str, float | bool]:
     family = str(candidate.get("family", ""))
     params = candidate.get("parameters", {})
     corridor_gap = 0.18
@@ -508,12 +1259,47 @@ def _corridor_conflict(
         corridor_gap += 0.05 * max(0.0, 0.16 - float(params.get("head_spacing_m", 0.18)))
         corridor_gap -= 0.05 * min(1.0, float(params.get("z_lift_m", 0.3)) / 0.7)
     corridor_gap += 0.0004 * _range_mean(task_model.get("diameter_mm", (0.0, 0.0)))
-    return _segment_distance_3d(
-        plan["pick_point"],
-        plan["place_point"],
-        other_plan["pick_point"],
-        other_plan["place_point"],
-    ) < max(0.08, corridor_gap)
+    corridor_gap = max(
+        corridor_gap,
+        float(plan.get("buffer_radius_m", 0.08)) + float(other_plan.get("buffer_radius_m", 0.08)),
+    )
+    if (
+        str(plan.get("archetype", "direct_corridor")) == "direct_corridor"
+        and str(other_plan.get("archetype", "direct_corridor")) == "direct_corridor"
+    ):
+        return {
+            "conflict": _segment_distance_3d(
+                plan["pick_point"],
+                plan["place_point"],
+                other_plan["pick_point"],
+                other_plan["place_point"],
+            ) < max(0.08, corridor_gap),
+            "delay_scale": 1.0,
+        }
+    path_distance = _polyline_distance_3d(
+        tuple(plan.get("transfer_polyline", (plan["pick_point"], plan["place_point"]))),
+        tuple(other_plan.get("transfer_polyline", (other_plan["pick_point"], other_plan["place_point"]))),
+    )
+    shared_overlap = min(
+        float(plan.get("shared_volume_exposure", 1.0)),
+        float(other_plan.get("shared_volume_exposure", 1.0)),
+    )
+    zone_overlap = _zone_overlap(plan.get("zone_exposure_map", {}), other_plan.get("zone_exposure_map", {}))
+    clearance_bonus = max(
+        0.0,
+        float(plan.get("clearance_margin", 0.0)) + float(other_plan.get("clearance_margin", 0.0)),
+    )
+    effective_gap = max(
+        0.06,
+        corridor_gap * (0.72 + 0.38 * shared_overlap + 0.18 * zone_overlap)
+        - 0.04 * clearance_bonus
+        - 0.12 * min(float(plan.get("warp_compression", 0.0)), float(other_plan.get("warp_compression", 0.0))),
+    )
+    delay_scale = 0.6 + 0.3 * shared_overlap + 0.15 * zone_overlap
+    return {
+        "conflict": path_distance < effective_gap,
+        "delay_scale": max(0.35, delay_scale),
+    }
 
 
 def _build_workers(candidate: dict[str, Any], task_model: dict[str, Any]) -> list[dict[str, Any]]:
@@ -780,6 +1566,87 @@ def _segment_distance_3d(
     return math.sqrt(planar_gap * planar_gap + z_gap * z_gap)
 
 
+def _polyline_distance_3d(
+    a_points: tuple[tuple[float, float, float], ...],
+    b_points: tuple[tuple[float, float, float], ...],
+) -> float:
+    if len(a_points) < 2 or len(b_points) < 2:
+        return float("inf")
+    best = float("inf")
+    for a_idx in range(1, len(a_points)):
+        for b_idx in range(1, len(b_points)):
+            best = min(
+                best,
+                _segment_distance_3d(
+                    a_points[a_idx - 1],
+                    a_points[a_idx],
+                    b_points[b_idx - 1],
+                    b_points[b_idx],
+                ),
+            )
+    return best
+
+
+def _polyline_length_3d(points: tuple[tuple[float, float, float], ...]) -> float:
+    if len(points) < 2:
+        return 0.0
+    return sum(_distance3(points[idx - 1], points[idx]) for idx in range(1, len(points)))
+
+
+def _polyline_direction_3d(points: tuple[tuple[float, float, float], ...]) -> tuple[float, float, float]:
+    if len(points) < 2:
+        return (1.0, 0.0, 0.0)
+    start = points[0]
+    end = points[-1]
+    dx = float(end[0]) - float(start[0])
+    dy = float(end[1]) - float(start[1])
+    dz = float(end[2]) - float(start[2])
+    norm = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if norm <= 1e-12:
+        return (1.0, 0.0, 0.0)
+    return (dx / norm, dy / norm, dz / norm)
+
+
+def _avoidance_shift_vector(
+    current: tuple[tuple[float, float, float], ...],
+    other: tuple[tuple[float, float, float], ...],
+    lateral_shift: float,
+) -> tuple[float, float, float]:
+    current_dir = _polyline_direction_3d(current)
+    ref = (
+        float(current[min(len(current) - 1, len(current) // 2)][0] - other[min(len(other) - 1, len(other) // 2)][0]),
+        float(current[min(len(current) - 1, len(current) // 2)][1] - other[min(len(other) - 1, len(other) // 2)][1]),
+        0.0,
+    )
+    if abs(ref[0]) + abs(ref[1]) <= 1e-12:
+        ref = (-current_dir[1], current_dir[0], 0.0)
+    shift = _cross3(current_dir, (0.0, 0.0, 1.0))
+    if math.sqrt(shift[0] * shift[0] + shift[1] * shift[1] + shift[2] * shift[2]) <= 1e-12:
+        shift = (-ref[1], ref[0], 0.0)
+    if shift[0] * ref[0] + shift[1] * ref[1] + shift[2] * ref[2] < 0.0:
+        shift = (-shift[0], -shift[1], -shift[2])
+    norm = math.sqrt(shift[0] * shift[0] + shift[1] * shift[1] + shift[2] * shift[2])
+    if norm <= 1e-12:
+        return (0.0, lateral_shift, 0.0)
+    scale = lateral_shift / norm
+    return (shift[0] * scale, shift[1] * scale, shift[2] * scale)
+
+
+def _cross3(a: tuple[float, float, float], b: tuple[float, float, float]) -> tuple[float, float, float]:
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
+
+
+def _zone_overlap(a_map: dict[str, Any], b_map: dict[str, Any]) -> float:
+    zones = set(a_map) | set(b_map)
+    if not zones:
+        return 0.0
+    return sum(min(float(a_map.get(zone, 0.0)), float(b_map.get(zone, 0.0))) for zone in zones)
+
+
 def _segment_distance_2d(
     a0: tuple[float, float],
     a1: tuple[float, float],
@@ -869,3 +1736,9 @@ def _normalized_range_position(
             return 0.5
         return max(0.0, min(1.0, (float(sample) - low) / (high - low)))
     return 0.5
+
+
+def _trajectory_time_value(value: float | Any) -> float:
+    if hasattr(value, "trajectory_time_s"):
+        return float(getattr(value, "trajectory_time_s"))
+    return float(value)

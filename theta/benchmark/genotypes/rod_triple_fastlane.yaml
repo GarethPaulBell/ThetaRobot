@@ -1,0 +1,58 @@
+genotype_id: rod_triple_fastlane
+display_name: Rod Triple Fastlane
+family_hint: rod_link_grabber_array
+source: search
+machine:
+  workspace:
+    type: linear_lane
+    dims:
+      x_m: 1.52
+      y_m: 0.94
+      z_m: 0.56
+    sources:
+      - {x_m: 0.0, y_m: 0.0, z_m: 0.0}
+    destinations:
+      - {x_m: 1.2, y_m: 0.82, z_m: 0.0}
+    obstacles: []
+  actuators:
+    - anchor:
+        type: linear_rail
+        params: {anchor_x_m: 0.32, anchor_y_m: 0.2, rail_travel_x_m: 1.16}
+        traction_mu: 0.82
+      morphology:
+        family: rigid_serial
+        params: {rod_length_m: 0.84, z_clearance_m: 0.58, stroke_angle_deg: 150.0}
+        dynamic_limits: {velocity_m_per_s: 2.85, acceleration_m_per_s2: 11.2}
+      end_effector:
+        type: compliant_claw
+        pickup_envelope: {slots: 2}
+        payload_max: 0.44
+    - anchor:
+        type: linear_rail
+        params: {anchor_x_m: 0.76, anchor_y_m: 0.47, rail_travel_x_m: 1.16}
+        traction_mu: 0.82
+      morphology:
+        family: rigid_serial
+        params: {rod_length_m: 0.84, z_clearance_m: 0.58, stroke_angle_deg: 150.0}
+        dynamic_limits: {velocity_m_per_s: 2.85, acceleration_m_per_s2: 11.2}
+      end_effector:
+        type: compliant_claw
+        pickup_envelope: {slots: 2}
+        payload_max: 0.44
+    - anchor:
+        type: linear_rail
+        params: {anchor_x_m: 1.12, anchor_y_m: 0.74, rail_travel_x_m: 1.16}
+        traction_mu: 0.82
+      morphology:
+        family: rigid_serial
+        params: {rod_length_m: 0.84, z_clearance_m: 0.58, stroke_angle_deg: 150.0}
+        dynamic_limits: {velocity_m_per_s: 2.85, acceleration_m_per_s2: 11.2}
+      end_effector:
+        type: compliant_claw
+        pickup_envelope: {slots: 2}
+        payload_max: 0.44
+  coordination:
+    mode: shared_zone
+    overlap_graph:
+      - [0, 1]
+      - [1, 2]

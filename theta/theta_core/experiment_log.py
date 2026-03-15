@@ -22,12 +22,14 @@ def write_leaderboard_csv(path: Path, ranked_rows: list[dict[str, Any]]) -> None
     fieldnames = [
         "rank",
         "candidate_id",
+        "genotype_id",
         "family",
         "seed",
         "throughput",
         "capex",
         "complexity",
         "conflict_penalty",
+        "architecture_pareto_score",
         "score",
         "utility_score",
     ]
@@ -41,12 +43,14 @@ def write_leaderboard_csv(path: Path, ranked_rows: list[dict[str, Any]]) -> None
                 {
                     "rank": idx,
                     "candidate_id": c["candidate_id"],
+                    "genotype_id": c.get("genotype_id"),
                     "family": c["family"],
                     "seed": c["seed"],
                     "throughput": m["throughput"],
                     "capex": m["capex"],
                     "complexity": m["complexity"],
                     "conflict_penalty": m["conflict_penalty"],
+                    "architecture_pareto_score": m.get("architecture_pareto_score"),
                     "score": m["score"],
                     "utility_score": m["utility_score"],
                 }
@@ -56,6 +60,7 @@ def write_leaderboard_csv(path: Path, ranked_rows: list[dict[str, Any]]) -> None
 def write_markdown_report(
     path: Path,
     benchmark_name: str,
+    benchmark_mode: str,
     run_id: str,
     seed_results: list[dict[str, Any]],
     reproducibility: dict[str, Any],
@@ -64,10 +69,13 @@ def write_markdown_report(
     baseline_nominal: dict[str, Any] | None,
     sensitivity_summary: dict[str, Any] | None,
     feasibility_summary: dict[str, Any] | None,
+    catalog_coverage_summary: dict[str, Any] | None,
     regime_summary: dict[str, Any] | None,
     flow_realism_summary: dict[str, Any] | None,
     contested_regime_summary: dict[str, Any] | None,
     coordination_summary: dict[str, Any] | None,
+    motion_archetype_summary: dict[str, Any] | None,
+    architecture_summary: dict[str, Any] | None,
     verdict_summary: dict[str, Any] | None,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -75,10 +83,12 @@ def write_markdown_report(
     top_per_family = _top_per_family(seed_results)
     coverage = _coverage(seed_results)
     lines: list[str] = []
-    lines.append(f"# Theta Benchmark Report ({benchmark_name})")
+    lines.append(f"# Theta Genotype Catalog Benchmark Report ({benchmark_name})")
     lines.append("")
     lines.append(f"- Run ID: `{run_id}`")
+    lines.append(f"- Benchmark mode: `{benchmark_mode}`")
     lines.append(f"- Seeds: `{[result['seed'] for result in seed_results]}`")
+    lines.append("- Scope: `This report reflects the enabled genotype catalog, not a broad family search.`")
     lines.append("")
     lines.append("## Reproducibility")
     lines.append("")
@@ -91,6 +101,22 @@ def write_markdown_report(
         lines.append(f"- label: `{verdict_summary.get('label')}`")
         for reason in verdict_summary.get("reasons", []):
             lines.append(f"- reason: `{reason}`")
+        lines.append("")
+    if catalog_coverage_summary:
+        lines.append("## Catalog Coverage")
+        lines.append("")
+        lines.append(f"- benchmark_mode: `{catalog_coverage_summary.get('benchmark_mode')}`")
+        lines.append(f"- catalog_balance_pass: `{catalog_coverage_summary.get('catalog_balance_pass')}`")
+        lines.append(
+            f"- feasible_representation_pass: `{catalog_coverage_summary.get('feasible_representation_pass')}`"
+        )
+        for family, count in sorted(catalog_coverage_summary.get("enabled_genotype_count_per_family", {}).items()):
+            lines.append(
+                f"- `{family}`: enabled `{count}`, unique feasible "
+                f"`{catalog_coverage_summary.get('unique_feasible_genotype_count_per_family', {}).get(family, 0)}`, "
+                f"geometry_backed feasible "
+                f"`{catalog_coverage_summary.get('geometry_backed_feasible_count_per_family', {}).get(family, 0)}`"
+            )
         lines.append("")
     if regime_summary:
         lines.append("## Regime Summary")
@@ -148,10 +174,55 @@ def write_markdown_report(
             f"- winner_corridor_conflicts: `{coordination_summary.get('winner_corridor_conflicts')}`"
         )
         lines.append(
+            f"- winner_pick_zone_conflicts: `{coordination_summary.get('winner_pick_zone_conflicts')}`"
+        )
+        lines.append(
+            f"- winner_place_zone_conflicts: `{coordination_summary.get('winner_place_zone_conflicts')}`"
+        )
+        lines.append(
+            f"- winner_blocked_release_events: `{coordination_summary.get('winner_blocked_release_events')}`"
+        )
+        lines.append(
+            f"- winner_shared_zone_occupied_fraction: `{coordination_summary.get('winner_shared_zone_occupied_fraction')}`"
+        )
+        lines.append(
+            f"- winner_corridor_occupied_fraction: `{coordination_summary.get('winner_corridor_occupied_fraction')}`"
+        )
+        lines.append(
             f"- top10_reservation_delay_s_mean: `{coordination_summary.get('top10_reservation_delay_s_mean')}`"
         )
         lines.append(
             f"- top10_corridor_conflicts_mean: `{coordination_summary.get('top10_corridor_conflicts_mean')}`"
+        )
+        lines.append("")
+    if motion_archetype_summary:
+        lines.append("## Motion Archetypes")
+        lines.append("")
+        lines.append(
+            f"- winner_selected_archetype: `{motion_archetype_summary.get('winner_selected_archetype')}`"
+        )
+        for family, frequencies in sorted(motion_archetype_summary.get("selected_frequency_by_family", {}).items()):
+            lines.append(f"- `{family}` selected archetype frequency: `{frequencies}`")
+            lines.append(
+                f"- `{family}` non_direct_selection_rate_mean: "
+                f"`{motion_archetype_summary.get('non_direct_selection_rate_mean_per_family', {}).get(family)}`"
+            )
+        lines.append("")
+    if architecture_summary:
+        lines.append("## Architecture Summary")
+        lines.append("")
+        lines.append(f"- winner_genotype_id: `{architecture_summary.get('winner_genotype_id')}`")
+        lines.append(
+            f"- winner_architecture_complexity_score: `{architecture_summary.get('winner_architecture_complexity_score')}`"
+        )
+        lines.append(
+            f"- winner_architecture_footprint_m3: `{architecture_summary.get('winner_architecture_footprint_m3')}`"
+        )
+        lines.append(
+            f"- winner_architecture_robustness_margin_min: `{architecture_summary.get('winner_architecture_robustness_margin_min')}`"
+        )
+        lines.append(
+            f"- winner_architecture_pareto_score: `{architecture_summary.get('winner_architecture_pareto_score')}`"
         )
         lines.append("")
     if contested_regime_summary:
@@ -231,6 +302,7 @@ def write_markdown_report(
         lines.append("")
         lines.append(f"- Base winner family: `{sensitivity_summary.get('base_winner_family')}`")
         lines.append(f"- Base regime label: `{sensitivity_summary.get('base_regime_label')}`")
+        lines.append("- Interpretation: `Higher-rate scenarios are stress tests, not the primary benchmark objective.`")
         changed = sensitivity_summary.get("winner_changed_scenarios", [])
         lines.append(f"- Winner changed scenarios: `{changed}`")
         for scenario in sensitivity_summary.get("scenarios", [])[:5]:
@@ -254,6 +326,13 @@ def write_markdown_report(
                 f"(fraction `{fraction}`, second-stage pass `{second_stage_pass}`, "
                 f"second-stage reject `{second_stage_reject}`)"
             )
+            lines.append(
+                f"- `{family}` geometry diagnostics: "
+                f"source_access `{feasibility_summary.get('source_access_ratio_mean_per_family', {}).get(family)}`, "
+                f"destination_access `{feasibility_summary.get('destination_access_ratio_mean_per_family', {}).get(family)}`, "
+                f"corridor_overlap `{feasibility_summary.get('corridor_overlap_ratio_mean_per_family', {}).get(family)}`, "
+                f"packaging_loss `{feasibility_summary.get('packaging_loss_ratio_mean_per_family', {}).get(family)}`"
+            )
         lines.append(
             f"- max feasible fraction gap: `{feasibility_summary.get('max_feasible_fraction_gap')}`"
         )
@@ -263,10 +342,10 @@ def write_markdown_report(
             reason_text = ", ".join(f"{reason}={count}" for reason, count in sorted(reason_counts.items()))
             lines.append(f"- `{family}` rejection reasons: `{reason_text}`")
         lines.append("")
-    lines.append("## Family Coverage")
+    lines.append("## Search Coverage")
     lines.append("")
     for family, count in sorted(coverage.items()):
-        lines.append(f"- `{family}`: `{count}` candidates")
+        lines.append(f"- `{family}`: `{count}` searched catalog entries across seeds")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

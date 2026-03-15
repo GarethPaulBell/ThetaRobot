@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from benchmark.architecture_types import instantiate_machine_candidates, load_machine_genotypes
 from theta_core.experiment_log import (
     save_json,
     utc_run_id,
@@ -45,12 +46,13 @@ def load_and_validate_configs(repo_root: Path) -> dict[str, Any]:
     scoring = _load_yaml(repo_root / refs["scoring"], refs["scoring"])
     success_criteria = _load_yaml(repo_root / refs["success_criteria"], refs["success_criteria"])
     families = _load_yaml(repo_root / refs["families"], refs["families"])
+    architecture_genotypes = load_machine_genotypes(repo_root, task_model, families)
 
     _validate_task_model(task_model)
     _validate_cost_model(cost_model)
     _validate_scoring(scoring)
     _validate_success_criteria(success_criteria)
-    _validate_consistency(proof, task_model, scoring, families)
+    _validate_consistency(proof, task_model, scoring, families, architecture_genotypes)
 
     return {
         "proof_point": proof,
@@ -59,6 +61,7 @@ def load_and_validate_configs(repo_root: Path) -> dict[str, Any]:
         "scoring": scoring,
         "success_criteria": success_criteria,
         "families": families,
+        "architecture_genotypes": architecture_genotypes,
     }
 
 
@@ -71,7 +74,7 @@ def run_benchmark(
 ) -> dict[str, Any]:
     cfg = load_and_validate_configs(repo_root)
     if overrides:
-        _apply_run_overrides(cfg, overrides)
+        _apply_run_overrides(repo_root, cfg, overrides)
     proof = cfg["proof_point"]
     seeds = list(proof["search"]["random_seeds"])
     run_id = utc_run_id()
@@ -84,6 +87,12 @@ def run_benchmark(
     seed_results: list[dict[str, Any]] = []
     run_files: list[str] = []
     for seed in seeds:
+        explicit_candidates = instantiate_machine_candidates(
+            cfg.get("architecture_genotypes", []),
+            cfg["families"],
+            seed=int(seed),
+            benchmark_version=str(proof["benchmark_name"]),
+        )
         result = evaluate_seed(
             proof_point_cfg=cfg["proof_point"],
             task_model_cfg=cfg["task_model"],
@@ -91,6 +100,7 @@ def run_benchmark(
             scoring_cfg=cfg["scoring"],
             cost_model_cfg=cfg["cost_model"],
             seed=int(seed),
+            explicit_candidates=explicit_candidates,
         )
         seed_results.append(result)
 
@@ -117,22 +127,31 @@ def run_benchmark(
     baseline_nominal = _nominal_baseline(seed_results, global_leaderboard)
     sensitivity_summary = summarize_sensitivity([Path(path) for path in run_files])
     feasibility_summary = _feasibility_summary(seed_results)
+    catalog_coverage_summary = _catalog_coverage_summary(
+        seed_results=seed_results,
+        architecture_genotypes=cfg.get("architecture_genotypes", []),
+        task_model=cfg["task_model"],
+    )
     regime_summary = _regime_summary(global_leaderboard, cfg["scoring"])
     flow_realism_summary = _flow_realism_summary(global_leaderboard)
     contested_regime_summary = _contested_regime_summary(sensitivity_summary)
     coordination_summary = _coordination_summary(global_leaderboard)
+    motion_archetype_summary = _motion_archetype_summary(global_leaderboard)
+    architecture_summary = _architecture_summary(global_leaderboard)
     verdict_summary = _classify_result(
         proof=proof,
         scoring=cfg["scoring"],
         reproducibility=reproducibility,
         sensitivity_summary=sensitivity_summary,
         feasibility_summary=feasibility_summary,
+        catalog_coverage_summary=catalog_coverage_summary,
         regime_summary=regime_summary,
     )
 
     summary = {
         "run_id": run_id,
         "benchmark_name": proof["benchmark_name"],
+        "benchmark_mode": cfg["task_model"].get("architecture_genotypes", {}).get("benchmark_mode", "legacy_search"),
         "run_dir": str(run_root),
         "summary_path": str(run_root / "summary.json"),
         "report_path": str(run_root / "report.md"),
@@ -142,10 +161,13 @@ def run_benchmark(
         "reproducibility_summary": reproducibility,
         "sensitivity_summary": sensitivity_summary,
         "feasibility_summary": feasibility_summary,
+        "catalog_coverage_summary": catalog_coverage_summary,
         "regime_summary": regime_summary,
         "flow_realism_summary": flow_realism_summary,
         "contested_regime_summary": contested_regime_summary,
         "coordination_summary": coordination_summary,
+        "motion_archetype_summary": motion_archetype_summary,
+        "architecture_summary": architecture_summary,
         "verdict_summary": verdict_summary,
         "global_leaderboard": global_leaderboard,
         "top_per_family": top_per_family,
@@ -201,6 +223,7 @@ def run_benchmark(
     write_markdown_report(
         path=run_root / "report.md",
         benchmark_name=proof["benchmark_name"],
+        benchmark_mode=cfg["task_model"].get("architecture_genotypes", {}).get("benchmark_mode", "legacy_search"),
         run_id=run_id,
         seed_results=seed_results,
         reproducibility=reproducibility,
@@ -209,16 +232,20 @@ def run_benchmark(
         baseline_nominal=baseline_nominal,
         sensitivity_summary=sensitivity_summary,
         feasibility_summary=feasibility_summary,
+        catalog_coverage_summary=catalog_coverage_summary,
         regime_summary=regime_summary,
         flow_realism_summary=flow_realism_summary,
         contested_regime_summary=contested_regime_summary,
         coordination_summary=coordination_summary,
+        motion_archetype_summary=motion_archetype_summary,
+        architecture_summary=architecture_summary,
         verdict_summary=verdict_summary,
     )
     return summary
 
 
-def _apply_run_overrides(cfg: dict[str, Any], overrides: dict[str, Any]) -> None:
+def _apply_run_overrides(repo_root: Path, cfg: dict[str, Any], overrides: dict[str, Any]) -> None:
+    allow_partial_catalog_validation = bool(overrides.get("allow_partial_catalog_validation", False))
     arrival_rate = overrides.get("arrival_rate_fruit_per_s")
     if arrival_rate is not None:
         rate = float(arrival_rate)
@@ -238,9 +265,25 @@ def _apply_run_overrides(cfg: dict[str, Any], overrides: dict[str, Any]) -> None
     benchmark_name = overrides.get("benchmark_name")
     if benchmark_name is not None:
         cfg["proof_point"]["benchmark_name"] = str(benchmark_name)
+    enabled_archetypes = overrides.get("enabled_motion_archetypes")
+    if enabled_archetypes is not None:
+        motion_cfg = cfg["task_model"].setdefault("reachable_volume_motion", {})
+        motion_cfg["enabled_archetypes"] = [str(item) for item in enabled_archetypes]
+    enabled_genotype_ids = overrides.get("enabled_genotype_ids")
+    if enabled_genotype_ids is not None:
+        genotype_cfg = cfg["task_model"].setdefault("architecture_genotypes", {})
+        genotype_cfg["enabled_ids"] = [str(item) for item in enabled_genotype_ids]
+        cfg["architecture_genotypes"] = load_machine_genotypes(repo_root, cfg["task_model"], cfg["families"])
     _validate_task_model(cfg["task_model"])
     _validate_scoring(cfg["scoring"])
-    _validate_consistency(cfg["proof_point"], cfg["task_model"], cfg["scoring"], cfg["families"])
+    _validate_consistency(
+        cfg["proof_point"],
+        cfg["task_model"],
+        cfg["scoring"],
+        cfg["families"],
+        cfg.get("architecture_genotypes", []),
+        allow_partial_catalog_validation=allow_partial_catalog_validation,
+    )
 
 
 def _load_yaml(path: Path, label: str) -> dict[str, Any]:
@@ -326,6 +369,52 @@ def _validate_task_model(task_model: dict[str, Any]) -> None:
             ],
             "task_model.failure_handling",
         )
+    reachable_volume_motion = task_model.get("reachable_volume_motion")
+    if reachable_volume_motion is not None:
+        _require_fields(
+            reachable_volume_motion,
+            ["enabled_archetypes", "zonal_workspace"],
+            "task_model.reachable_volume_motion",
+        )
+        zonal_workspace = reachable_volume_motion.get("zonal_workspace", {})
+        _require_fields(
+            zonal_workspace,
+            [
+                "source_local",
+                "destination_local",
+                "shared_corridor",
+                "high_clearance",
+                "safe_shell",
+                "congested_release_band",
+            ],
+            "task_model.reachable_volume_motion.zonal_workspace",
+        )
+    architecture_genotypes = task_model.get("architecture_genotypes")
+    if architecture_genotypes is not None:
+        _require_fields(
+            architecture_genotypes,
+            ["directory", "enabled_ids", "outer_loop_objective"],
+            "task_model.architecture_genotypes",
+        )
+        if str(architecture_genotypes.get("benchmark_mode", "")) != "genotype_catalog":
+            raise ValueError("task_model.architecture_genotypes.benchmark_mode must be 'genotype_catalog'")
+        _require_fields(
+            architecture_genotypes,
+            ["benchmark_mode", "min_enabled_per_family", "min_feasible_unique_per_family"],
+            "task_model.architecture_genotypes",
+        )
+        weights = architecture_genotypes.get("outer_loop_objective", {})
+        _require_fields(
+            weights,
+            [
+                "throughput_weight",
+                "collision_risk_weight",
+                "complexity_weight",
+                "footprint_weight",
+                "robustness_weight",
+            ],
+            "task_model.architecture_genotypes.outer_loop_objective",
+        )
 
 
 def _validate_cost_model(cost_model: dict[str, Any]) -> None:
@@ -400,7 +489,13 @@ def _validate_success_criteria(success_criteria: dict[str, Any]) -> None:
 
 
 def _validate_consistency(
-    proof: dict[str, Any], task_model: dict[str, Any], scoring: dict[str, Any], families: dict[str, Any]
+    proof: dict[str, Any],
+    task_model: dict[str, Any],
+    scoring: dict[str, Any],
+    families: dict[str, Any],
+    architecture_genotypes: list[dict[str, Any]],
+    *,
+    allow_partial_catalog_validation: bool = False,
 ) -> None:
     if not isinstance(proof["architecture_families"], list) or not proof["architecture_families"]:
         raise ValueError("proof_point.yaml architecture_families must be a non-empty list")
@@ -431,11 +526,37 @@ def _validate_consistency(
 
     throughput_a = float(task_model["throughput_target_fruit_per_s"])
     throughput_b = float(scoring["primary_objective"]["throughput_target_fruit_per_s"])
+    arrival_rate = float(task_model.get("arrival_process", {}).get("rate_fruit_per_s", throughput_a))
     if abs(throughput_a - throughput_b) > 1e-9:
         raise ValueError(
             "Inconsistent throughput target: task_model.throughput_target_fruit_per_s "
             "must equal scoring.primary_objective.throughput_target_fruit_per_s"
         )
+    if abs(arrival_rate - throughput_a) > 1e-9:
+        raise ValueError(
+            "Inconsistent benchmark regime: task_model.arrival_process.rate_fruit_per_s "
+            "must equal task_model.throughput_target_fruit_per_s"
+        )
+    if architecture_genotypes:
+        genotype_families = {str(item["family"]) for item in architecture_genotypes}
+        unknown = sorted(genotype_families - set(proof["architecture_families"]))
+        if unknown:
+            raise ValueError(f"Enabled genotypes reference families outside proof_point.yaml: {unknown}")
+        if not any(str(item.get("source", "")) == "baseline_nominal" for item in architecture_genotypes):
+            raise ValueError("architecture_genotypes must include one baseline_nominal entry")
+        genotype_cfg = task_model.get("architecture_genotypes", {})
+        min_enabled = int(genotype_cfg.get("min_enabled_per_family", 0))
+        counts: dict[str, int] = {}
+        for item in architecture_genotypes:
+            family = str(item["family"])
+            counts[family] = counts.get(family, 0) + 1
+        if not allow_partial_catalog_validation and set(counts) != set(proof["architecture_families"]):
+            raise ValueError("architecture_genotypes must cover every family in proof_point.yaml")
+        if not allow_partial_catalog_validation and any(count != min_enabled for count in counts.values()):
+            raise ValueError(
+                "architecture_genotypes.enabled_ids must be balanced at exactly "
+                f"{min_enabled} entries per family"
+            )
 
 
 def _global_leaderboard(seed_results: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -477,6 +598,10 @@ def _feasibility_summary(seed_results: list[dict[str, Any]]) -> dict[str, Any]:
     feasible: dict[str, int] = {}
     rejection_reasons: dict[str, dict[str, int]] = {}
     reachability_stages: dict[str, dict[str, int]] = {}
+    source_access: dict[str, list[float]] = {}
+    destination_access: dict[str, list[float]] = {}
+    corridor_overlap: dict[str, list[float]] = {}
+    packaging_loss: dict[str, list[float]] = {}
     for result in seed_results:
         seed_audit = result["auditor_inputs"]
         for family, count in result["family_coverage"].items():
@@ -491,6 +616,13 @@ def _feasibility_summary(seed_results: list[dict[str, Any]]) -> dict[str, Any]:
             family_stage_counts = reachability_stages.setdefault(family, {})
             for stage, count in stage_counts.items():
                 family_stage_counts[stage] = family_stage_counts.get(stage, 0) + int(count)
+        for row in result.get("ranked_results", []):
+            family = row["candidate"]["family"]
+            metrics = row["metrics"]
+            _append_metric(source_access, family, metrics.get("reachability_source_access_ratio"))
+            _append_metric(destination_access, family, metrics.get("reachability_destination_access_ratio"))
+            _append_metric(corridor_overlap, family, metrics.get("reachability_corridor_overlap_ratio"))
+            _append_metric(packaging_loss, family, metrics.get("reachability_packaging_loss_ratio"))
     feasible_fraction = {
         family: round(feasible.get(family, 0) / max(1, totals.get(family, 0)), 6)
         for family in totals
@@ -511,6 +643,57 @@ def _feasibility_summary(seed_results: list[dict[str, Any]]) -> dict[str, Any]:
         "second_stage_reject_count_per_family": {
             family: counts.get("second_stage_reject", 0) for family, counts in reachability_stages.items()
         },
+        "source_access_ratio_mean_per_family": _mean_map(source_access),
+        "destination_access_ratio_mean_per_family": _mean_map(destination_access),
+        "corridor_overlap_ratio_mean_per_family": _mean_map(corridor_overlap),
+        "packaging_loss_ratio_mean_per_family": _mean_map(packaging_loss),
+    }
+
+
+def _catalog_coverage_summary(
+    *,
+    seed_results: list[dict[str, Any]],
+    architecture_genotypes: list[dict[str, Any]],
+    task_model: dict[str, Any],
+) -> dict[str, Any]:
+    enabled_count_per_family: dict[str, int] = {}
+    for genotype in architecture_genotypes:
+        family = str(genotype["family"])
+        enabled_count_per_family[family] = enabled_count_per_family.get(family, 0) + 1
+
+    unique_feasible_ids: dict[str, set[str]] = {}
+    geometry_backed_feasible_ids: dict[str, set[str]] = {}
+    for result in seed_results:
+        for row in result.get("ranked_results", []):
+            family = str(row["candidate"]["family"])
+            genotype_id = str(row["candidate"].get("genotype_id", row["candidate"]["candidate_id"]))
+            unique_feasible_ids.setdefault(family, set()).add(genotype_id)
+            if str(row["metrics"].get("reachability_model_kind", "")) == "geometry_backed":
+                geometry_backed_feasible_ids.setdefault(family, set()).add(genotype_id)
+
+    unique_feasible_count_per_family = {
+        family: len(ids) for family, ids in unique_feasible_ids.items()
+    }
+    geometry_backed_feasible_count_per_family = {
+        family: len(ids) for family, ids in geometry_backed_feasible_ids.items()
+    }
+    genotype_cfg = task_model.get("architecture_genotypes", {})
+    min_enabled = int(genotype_cfg.get("min_enabled_per_family", 0))
+    min_feasible_unique = int(genotype_cfg.get("min_feasible_unique_per_family", 0))
+    families = sorted(enabled_count_per_family)
+    balance_pass = bool(families) and all(count == min_enabled for count in enabled_count_per_family.values())
+    feasible_representation_pass = bool(families) and all(
+        unique_feasible_count_per_family.get(family, 0) >= min_feasible_unique for family in families
+    )
+    return {
+        "benchmark_mode": str(genotype_cfg.get("benchmark_mode", "legacy_search")),
+        "enabled_genotype_count_per_family": enabled_count_per_family,
+        "unique_feasible_genotype_count_per_family": unique_feasible_count_per_family,
+        "geometry_backed_feasible_count_per_family": geometry_backed_feasible_count_per_family,
+        "catalog_balance_pass": balance_pass,
+        "feasible_representation_pass": feasible_representation_pass,
+        "minimum_enabled_per_family": min_enabled,
+        "minimum_feasible_unique_per_family": min_feasible_unique,
     }
 
 
@@ -520,6 +703,7 @@ def _classify_result(
     reproducibility: dict[str, Any],
     sensitivity_summary: dict[str, Any],
     feasibility_summary: dict[str, Any],
+    catalog_coverage_summary: dict[str, Any],
     regime_summary: dict[str, Any],
 ) -> dict[str, Any]:
     min_seed_agreement = float(scoring["classification_rules"].get("minimum_seed_agreement_fraction", 0.6))
@@ -530,6 +714,7 @@ def _classify_result(
     feasible_gap = float(feasibility_summary.get("max_feasible_fraction_gap", 0.0) or 0.0)
     sensitivity_available = int(sensitivity_summary.get("scenario_count", 0)) > 1
     regime_label = str(regime_summary.get("regime_label", "unknown"))
+    benchmark_mode = str(catalog_coverage_summary.get("benchmark_mode", "legacy_search"))
 
     reasons: list[str] = []
     label = "robust winner"
@@ -540,7 +725,13 @@ def _classify_result(
     if winner_agreement < min_seed_agreement:
         label = "benchmark inconclusive"
         reasons.append("winner family is unstable across seeds")
-    if feasible_gap > 0.15:
+    if not bool(catalog_coverage_summary.get("catalog_balance_pass")):
+        label = "benchmark inconclusive"
+        reasons.append("enabled catalog is not balanced across families")
+    if not bool(catalog_coverage_summary.get("feasible_representation_pass")):
+        label = "benchmark inconclusive"
+        reasons.append("a family has fewer than the required feasible catalog genotypes")
+    if benchmark_mode != "genotype_catalog" and feasible_gap > 0.15:
         label = "benchmark inconclusive"
         reasons.append("effective feasible coverage differs materially across families")
     if regime_label == "infeasible_regime_ranking":
@@ -577,6 +768,8 @@ def _classify_result(
         "max_feasible_fraction_gap": round(feasible_gap, 6),
         "winner_changed_scenarios": changed_scenarios,
         "sensitivity_available": sensitivity_available,
+        "catalog_balance_pass": bool(catalog_coverage_summary.get("catalog_balance_pass")),
+        "feasible_representation_pass": bool(catalog_coverage_summary.get("feasible_representation_pass")),
         "regime_label": regime_label,
     }
 
@@ -679,6 +872,11 @@ def _coordination_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str,
             "winner_corridor_delay_s": None,
             "winner_shared_zone_conflicts": None,
             "winner_corridor_conflicts": None,
+            "winner_pick_zone_conflicts": None,
+            "winner_place_zone_conflicts": None,
+            "winner_blocked_release_events": None,
+            "winner_shared_zone_occupied_fraction": None,
+            "winner_corridor_occupied_fraction": None,
             "top10_reservation_delay_s_mean": None,
             "top10_corridor_conflicts_mean": None,
         }
@@ -690,6 +888,11 @@ def _coordination_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str,
         "winner_corridor_delay_s": round(float(winner.get("corridor_delay_s", 0.0)), 6),
         "winner_shared_zone_conflicts": int(winner.get("shared_zone_conflicts", 0)),
         "winner_corridor_conflicts": int(winner.get("corridor_conflicts", 0)),
+        "winner_pick_zone_conflicts": int(winner.get("pick_zone_conflicts", 0)),
+        "winner_place_zone_conflicts": int(winner.get("place_zone_conflicts", 0)),
+        "winner_blocked_release_events": int(winner.get("blocked_release_events", 0)),
+        "winner_shared_zone_occupied_fraction": round(float(winner.get("shared_zone_occupied_fraction", 0.0)), 6),
+        "winner_corridor_occupied_fraction": round(float(winner.get("corridor_occupied_fraction", 0.0)), 6),
         "top10_reservation_delay_s_mean": round(
             sum(float(row["metrics"].get("reservation_delay_s", 0.0)) for row in top_rows) / len(top_rows),
             6,
@@ -698,6 +901,86 @@ def _coordination_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str,
             sum(float(row["metrics"].get("corridor_conflicts", 0.0)) for row in top_rows) / len(top_rows),
             6,
         ),
+    }
+
+
+def _motion_archetype_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str, Any]:
+    if not global_leaderboard:
+        return {
+            "selected_frequency_by_family": {},
+            "non_direct_selection_rate_mean_per_family": {},
+            "winner_selected_archetype": None,
+        }
+    counts_by_family: dict[str, dict[str, int]] = {}
+    non_direct_rates: dict[str, list[float]] = {}
+    for row in global_leaderboard:
+        family = row["candidate"]["family"]
+        metrics = row["metrics"]
+        family_counts = counts_by_family.setdefault(family, {})
+        for archetype, count in metrics.get("motion_archetype_selection_counts", {}).items():
+            family_counts[archetype] = family_counts.get(archetype, 0) + int(count)
+        non_direct_rates.setdefault(family, []).append(float(metrics.get("motion_non_direct_selection_rate", 0.0)))
+    selected_frequency_by_family: dict[str, dict[str, float]] = {}
+    for family, counts in counts_by_family.items():
+        total = sum(counts.values())
+        selected_frequency_by_family[family] = {
+            archetype: round(count / max(1, total), 6)
+            for archetype, count in sorted(counts.items())
+        }
+    return {
+        "selected_frequency_by_family": selected_frequency_by_family,
+        "non_direct_selection_rate_mean_per_family": _mean_map(non_direct_rates),
+        "winner_selected_archetype": str(global_leaderboard[0]["metrics"].get("motion_selected_archetype", "direct_corridor")),
+    }
+
+
+def _architecture_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str, Any]:
+    if not global_leaderboard:
+        return {
+            "winner_genotype_id": None,
+            "winner_architecture_complexity_score": None,
+            "winner_architecture_footprint_m3": None,
+            "winner_architecture_robustness_margin_min": None,
+            "winner_architecture_pareto_score": None,
+            "top10_architecture_complexity_score_mean": None,
+            "top10_architecture_footprint_m3_mean": None,
+            "top10_architecture_robustness_margin_min_mean": None,
+        }
+    winner = global_leaderboard[0]
+    winner_metrics = winner["metrics"]
+    top_rows = global_leaderboard[:10]
+    return {
+        "winner_genotype_id": winner["candidate"].get("genotype_id"),
+        "winner_architecture_complexity_score": winner_metrics.get("architecture_complexity_score"),
+        "winner_architecture_footprint_m3": winner_metrics.get("architecture_footprint_m3"),
+        "winner_architecture_robustness_margin_min": winner_metrics.get("architecture_robustness_margin_min"),
+        "winner_architecture_pareto_score": winner_metrics.get("architecture_pareto_score"),
+        "top10_architecture_complexity_score_mean": round(
+            sum(float(row["metrics"].get("architecture_complexity_score", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+        "top10_architecture_footprint_m3_mean": round(
+            sum(float(row["metrics"].get("architecture_footprint_m3", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+        "top10_architecture_robustness_margin_min_mean": round(
+            sum(float(row["metrics"].get("architecture_robustness_margin_min", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+    }
+
+
+def _append_metric(bucket: dict[str, list[float]], family: str, value: Any) -> None:
+    if value is None:
+        return
+    bucket.setdefault(family, []).append(float(value))
+
+
+def _mean_map(bucket: dict[str, list[float]]) -> dict[str, float]:
+    return {
+        family: round(sum(values) / len(values), 6)
+        for family, values in bucket.items()
+        if values
     }
 
 

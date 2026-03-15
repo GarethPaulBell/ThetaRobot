@@ -92,11 +92,11 @@ def packaging_reason(
         grippers = max(1, int(params.get("grippers_per_rod", 1)))
         lateral_sweep = rod_length * math.sin(math.radians(stroke_angle / 2.0)) + pivot_spacing
         if lateral_sweep < 0.5 * need_y:
-            return "rod_lateral_workspace_insufficient"
+            return "rod_source_destination_coverage_insufficient"
         if pivot_spacing < 0.14 * grippers:
-            return "rod_interference_risk"
+            return "rod_packaging_interference_risk"
         if reach_x < need_x * 1.02 and footprint_x > float(task_model["footprint_limit_m"][0]):
-            return "rod_carriage_packaging_conflict"
+            return "rod_packaging_workspace_conflict"
         return None
 
     head_count = max(1, int(params.get("head_count", 1)))
@@ -131,11 +131,22 @@ def workspace_envelope_assessment(
     limit_x = float(task_model["footprint_limit_m"][0])
     limit_y = float(task_model["footprint_limit_m"][1])
     transfer_need = max(0.25, abs(float(task_model["pick_region_m"][0]) - float(task_model["place_region_m"][0])))
+    pick_x = float(task_model["pick_region_m"][0])
+    pick_y = float(task_model["pick_region_m"][1])
+    place_x = float(task_model["place_region_m"][0])
+    place_y = float(task_model["place_region_m"][1])
 
     x_coverage = reach_x / max(0.1, need_x)
     y_coverage = reach_y / max(0.1, need_y)
     z_coverage = reach_z / max(0.1, need_z)
     footprint_efficiency = (need_x * need_y) / max(0.1, footprint_x * footprint_y)
+    source_access_ratio = min(1.3, min(reach_x / max(0.1, pick_x), reach_y / max(0.1, pick_y)))
+    destination_access_ratio = min(1.3, min(reach_x / max(0.1, place_x), reach_y / max(0.1, place_y)))
+    corridor_overlap_ratio = min(1.3, (reach_x + 0.5 * reach_y) / max(0.1, pick_x + place_x + transfer_need))
+    packaging_loss_ratio = max(
+        0.0,
+        1.0 - min(1.0, (need_x * need_y) / max(0.1, footprint_x * footprint_y)),
+    )
 
     if family == "cartesian_multi_arm":
         travel_x = float(params.get("travel_x_m", reach_x))
@@ -165,6 +176,10 @@ def workspace_envelope_assessment(
             "y_coverage": round(y_coverage, 6),
             "z_coverage": round(z_coverage, 6),
             "footprint_efficiency": round(footprint_efficiency, 6),
+            "source_access_ratio": round(source_access_ratio, 6),
+            "destination_access_ratio": round(destination_access_ratio, 6),
+            "corridor_overlap_ratio": round(corridor_overlap_ratio, 6),
+            "packaging_loss_ratio": round(packaging_loss_ratio, 6),
             "reject_reason": reject_reason or "",
         }
 
@@ -189,7 +204,7 @@ def workspace_envelope_assessment(
         )
         reject_reason = None
         if lateral_sweep < need_y * 0.5:
-            reject_reason = "rod_borderline_workspace_shortfall"
+            reject_reason = "rod_borderline_source_destination_coverage_shortfall"
         elif footprint_x > limit_x and envelope_score < 1.03:
             reject_reason = "rod_borderline_packaging_shortfall"
         return {
@@ -200,6 +215,10 @@ def workspace_envelope_assessment(
             "y_coverage": round(y_coverage, 6),
             "z_coverage": round(z_coverage, 6),
             "footprint_efficiency": round(footprint_efficiency, 6),
+            "source_access_ratio": round(source_access_ratio, 6),
+            "destination_access_ratio": round(destination_access_ratio, 6),
+            "corridor_overlap_ratio": round(corridor_overlap_ratio, 6),
+            "packaging_loss_ratio": round(packaging_loss_ratio, 6),
             "reject_reason": reject_reason or "",
         }
 
@@ -232,6 +251,10 @@ def workspace_envelope_assessment(
         "y_coverage": round(y_coverage, 6),
         "z_coverage": round(z_coverage, 6),
         "footprint_efficiency": round(footprint_efficiency, 6),
+        "source_access_ratio": round(source_access_ratio, 6),
+        "destination_access_ratio": round(destination_access_ratio, 6),
+        "corridor_overlap_ratio": round(corridor_overlap_ratio, 6),
+        "packaging_loss_ratio": round(packaging_loss_ratio, 6),
         "reject_reason": reject_reason or "",
     }
 

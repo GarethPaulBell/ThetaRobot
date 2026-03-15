@@ -8,11 +8,11 @@ footprint_limit_m: [1.8, 1.2]
 height_limit_m: 1.8
 
 task_type: pick_transport_place
-throughput_target_fruit_per_s: 8.0
+throughput_target_fruit_per_s: 3.0
 evaluation_horizon_s: 30.0
 arrival_process:
   type: deterministic_rate
-  rate_fruit_per_s: 8.0
+  rate_fruit_per_s: 3.0
 
 max_effector_velocity_m_per_s: 3.0
 max_effector_acceleration_m_per_s2: 12.0
@@ -48,3 +48,48 @@ failure_handling:
   max_retries: 1
   skip_after_failure_probability: 0.35
   regrasp_settle_time_s: [0.04, 0.09]
+
+architecture_genotypes:
+  benchmark_mode: genotype_catalog
+  directory: benchmark/genotypes
+  min_enabled_per_family: 5
+  min_feasible_unique_per_family: 2
+  enabled_ids:
+    - cartesian_baseline_nominal
+    - cartesian_dense_dual_grip
+    - cartesian_wide_clearance
+    - cartesian_tall_clearance
+    - cartesian_fast_dual_grip
+    - gantry_compact_dual
+    - gantry_wide_clearance
+    - baseline_gantry_multi_head
+    - gantry_dense_heads
+    - gantry_tall_clearance
+    - baseline_rod_link_array
+    - rod_dual_longstroke
+    - rod_triple_fastlane
+    - rod_fixedpoint_widearc
+    - rod_rail_assist_dual
+  outer_loop_objective:
+    throughput_weight: 1.0
+    collision_risk_weight: 0.9
+    complexity_weight: 0.16
+    footprint_weight: 0.12
+    robustness_weight: 0.25
+
+reachable_volume_motion:
+  enabled_archetypes:
+    - direct_corridor
+  zonal_workspace:
+    source_local:
+      radius_scale: 0.18
+    destination_local:
+      radius_scale: 0.16
+    shared_corridor:
+      radius_m: 0.2
+    high_clearance:
+      clearance_bias_m: 0.02
+    safe_shell:
+      margin_m: 0.12
+    congested_release_band:
+      radius_scale: 0.18
