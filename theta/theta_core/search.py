@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import statistics
+import time
 from collections import defaultdict
 from typing import Any
 
@@ -54,6 +55,7 @@ def evaluate_seed(
     nominal_baseline_record: dict[str, Any] | None = None
 
     for candidate in candidates:
+        candidate_eval_start = time.perf_counter()
         family = candidate["family"]
         candidate_count_per_family[family] += 1
         if candidate.get("source") == "search":
@@ -61,7 +63,9 @@ def evaluate_seed(
         for param_name, value in candidate["parameters"].items():
             param_observations[family][param_name].append(float(value))
 
+        reachability_start = time.perf_counter()
         reach = precheck_reachability(candidate, task_model_cfg)
+        reachability_runtime_s = time.perf_counter() - reachability_start
         reachability_stage_counts_per_family[family][reach.evaluation_stage] += 1
         if not reach.feasible:
             if candidate.get("source") == "baseline_nominal":
@@ -82,11 +86,14 @@ def evaluate_seed(
                     "rejection_reason": reach.reason,
                     "reachability_stage": reach.evaluation_stage,
                     "envelope_score": reach.envelope_score,
+                    "reachability_runtime_s": round(reachability_runtime_s, 6),
                 }
             )
             continue
 
+        trajectory_start = time.perf_counter()
         traj = estimate_trajectory(candidate, task_model_cfg, reach)
+        trajectory_runtime_s = time.perf_counter() - trajectory_start
         if not traj.feasible_flag:
             if candidate.get("source") == "baseline_nominal":
                 nominal_baseline_record = {
@@ -108,11 +115,15 @@ def evaluate_seed(
                     "dynamic_infeasible_reason": traj.dynamic_infeasible_reason,
                     "reachability_stage": reach.evaluation_stage,
                     "envelope_score": reach.envelope_score,
+                    "reachability_runtime_s": round(reachability_runtime_s, 6),
+                    "trajectory_runtime_s": round(trajectory_runtime_s, 6),
                 }
             )
             continue
 
+        coordination_start = time.perf_counter()
         coord = run_coordination_sim(candidate, task_model_cfg, traj, seed)
+        coordination_runtime_s = time.perf_counter() - coordination_start
         capex = estimate_capex(candidate, cost_model_cfg)
         complexity = estimate_complexity(
             candidate,
@@ -145,6 +156,9 @@ def evaluate_seed(
             architecture_robustness_margin_min=architecture_robustness_margin_min,
             weights=candidate.get("architecture_objective_weights"),
         )
+        candidate_runtime_s = time.perf_counter() - candidate_eval_start
+        coordination_task_count = max(1, int(coord.evaluated_task_count))
+        planner_task_count = max(1, int(traj.planned_task_count))
 
         evaluated_row = {
             "candidate": candidate,
@@ -160,6 +174,7 @@ def evaluate_seed(
                 "trajectory_planner_mode": traj.planner_mode,
                 "trajectory_planned_task_count": traj.planned_task_count,
                 "trajectory_segment_count": traj.trajectory_segment_count,
+                "trajectory_planner_iteration_count": traj.planner_iteration_count,
                 "trajectory_candidate_archetype_count": traj.candidate_archetype_count,
                 "trajectory_admissible_archetype_count": traj.admissible_archetype_count,
                 "trajectory_clearance_margin": traj.clearance_margin,
@@ -179,9 +194,21 @@ def evaluate_seed(
                 "trajectory_warp_scale": traj.warp_scale,
                 "trajectory_dynamic_infeasible_reason": traj.dynamic_infeasible_reason,
                 "coordination_evaluation_mode": coord.evaluation_mode,
+                "coordination_evaluated_task_count": coord.evaluated_task_count,
+                "coordination_occupancy_query_count": coord.occupancy_query_count,
+                "coordination_conflict_resolution_count": coord.conflict_resolution_count,
+                "coordination_conflict_trace_event_count": len(coord.occupancy_conflict_trace),
                 "evaluation_mode": "native_mode"
                 if traj.planner_mode == "task_native" and coord.evaluation_mode == "native_mode"
                 else "proxy_mode",
+                "reachability_runtime_s": round(reachability_runtime_s, 6),
+                "trajectory_runtime_s": round(trajectory_runtime_s, 6),
+                "coordination_runtime_s": round(coordination_runtime_s, 6),
+                "candidate_runtime_s": round(candidate_runtime_s, 6),
+                "trajectory_runtime_per_task_s": round(trajectory_runtime_s / planner_task_count, 6),
+                "coordination_runtime_per_task_s": round(coordination_runtime_s / coordination_task_count, 6),
+                "candidate_runtime_per_task_s": round(candidate_runtime_s / coordination_task_count, 6),
+                "runtime_budget_downgrade_applied": False,
                 "throughput": coord.throughput,
                 "mover_utilisation": coord.mover_utilisation,
                 "waiting_time_s": coord.waiting_time_s,

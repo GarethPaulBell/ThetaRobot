@@ -39,6 +39,8 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("motion_archetype_summary", summary_payload)
         self.assertIn("evaluation_mode_summary", summary_payload)
         self.assertIn("architecture_summary", summary_payload)
+        self.assertIn("production_benchmark_summary", summary_payload)
+        self.assertIn("production_debug_artifacts", summary_payload)
         self.assertIn("verdict_summary", summary_payload)
         self.assertIn("task_native_feasible_count_per_family", summary_payload["catalog_coverage_summary"])
         self.assertIn("second_stage_pass_count_per_family", summary_payload["feasibility_summary"])
@@ -51,6 +53,9 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("winner_selected_archetype", summary_payload["motion_archetype_summary"])
         self.assertIn("winner_evaluation_mode", summary_payload["evaluation_mode_summary"])
         self.assertIn("winner_architecture_pareto_score", summary_payload["architecture_summary"])
+        self.assertIn("benchmark_runtime_budget_pass", summary_payload["production_benchmark_summary"])
+        self.assertIn("simplified_surrogate_term_fraction", summary_payload["production_benchmark_summary"])
+        self.assertIn("omitted_realism_terms", summary_payload["production_benchmark_summary"])
         self.assertTrue(summary_payload["catalog_coverage_summary"]["catalog_balance_pass"])
         self.assertTrue(summary_payload["catalog_coverage_summary"]["feasible_representation_pass"])
         for family, count in summary_payload["catalog_coverage_summary"]["unique_feasible_genotype_count_per_family"].items():
@@ -59,12 +64,19 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("trajectory_planner_mode", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("coordination_evaluation_mode", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("evaluation_mode", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("trajectory_planner_iteration_count", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_occupancy_query_count", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("candidate_runtime_s", summary_payload["global_leaderboard"][0]["metrics"])
 
         run_root = summary.parent
         self.assertTrue((run_root / "global_leaderboard.csv").exists())
         self.assertTrue((run_root / "top_per_family.csv").exists())
         self.assertTrue((run_root / "report.md").exists())
         self.assertTrue((run_root / "sensitivity_summary.json").exists())
+        self.assertTrue((run_root / "debug" / "winner_replay_manifest.json").exists())
+        self.assertTrue((run_root / "debug" / "winner_trajectory_replay.json").exists())
+        self.assertTrue((run_root / "debug" / "winner_occupancy_conflict_trace.json").exists())
+        self.assertTrue((run_root / "debug" / "failure_case_replay.json").exists())
 
 
 if __name__ == "__main__":

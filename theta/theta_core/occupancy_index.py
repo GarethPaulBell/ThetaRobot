@@ -25,6 +25,7 @@ class ReservationOccupancyIndex:
     def __init__(self) -> None:
         self._plans: dict[str, dict[str, Any]] = {}
         self._windows: dict[str, tuple[OccupancyWindow, ...]] = {}
+        self._query_count = 0
 
     def prune(self, cutoff_time_s: float) -> None:
         expired = [
@@ -47,12 +48,17 @@ class ReservationOccupancyIndex:
     def query_related_plans(self, plan: dict[str, Any]) -> list[dict[str, Any]]:
         """Return indexed plans with any overlapping occupancy window."""
 
+        self._query_count += 1
         candidate_windows = occupancy_windows_from_plan(plan)
         related: list[dict[str, Any]] = []
         for reservation_id, other_windows in self._windows.items():
             if any(_windows_overlap(left, right) for left in candidate_windows for right in other_windows):
                 related.append(self._plans[reservation_id])
         return related
+
+    @property
+    def query_count(self) -> int:
+        return int(self._query_count)
 
 
 def occupancy_windows_from_plan(plan: dict[str, Any]) -> tuple[OccupancyWindow, ...]:

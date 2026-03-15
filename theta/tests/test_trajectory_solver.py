@@ -58,6 +58,7 @@ class TrajectorySolverTests(unittest.TestCase):
         self.assertEqual(estimate.planner_mode, "task_native")
         self.assertGreaterEqual(estimate.planned_task_count, 1)
         self.assertGreaterEqual(estimate.trajectory_segment_count, 1)
+        self.assertGreaterEqual(estimate.planner_iteration_count, estimate.planned_task_count)
         self.assertIn(
             estimate.selected_archetype,
             {"direct_corridor", "vertical_first", "safe_shell", "arc_detour", "brake_and_yield"},

@@ -54,6 +54,10 @@ class CoordinationResult:
     motion_selected_archetype: str
     motion_manifold_stiffness_mean: float
     coordination_warp_events_count: int
+    evaluated_task_count: int
+    occupancy_query_count: int
+    conflict_resolution_count: int
+    occupancy_conflict_trace: tuple[dict[str, Any], ...]
 
 
 def run_coordination_sim(
@@ -105,6 +109,7 @@ def run_coordination_sim(
     pick_zone_conflicts = 0
     place_zone_conflicts = 0
     blocked_release_events = 0
+    conflict_resolution_count = 0
     total_shared_zone_occupied_time = 0.0
     total_corridor_occupied_time = 0.0
     motion_shared_volume_total = 0.0
@@ -173,6 +178,7 @@ def run_coordination_sim(
         total_pick_zone_delay += float(reservation["pick_zone_delay"])
         total_place_zone_delay += float(reservation["place_zone_delay"])
         interference_events += int(reservation["interference_events"])
+        conflict_resolution_count += int(reservation.get("conflict_resolution_count", 0))
         shared_zone_conflicts += int(reservation["shared_zone_conflicts"])
         corridor_conflicts += int(reservation["corridor_conflicts"])
         pick_zone_conflicts += int(reservation["pick_zone_conflicts"])
@@ -327,6 +333,10 @@ def run_coordination_sim(
         motion_selected_archetype=selected_archetype,
         motion_manifold_stiffness_mean=round(motion_stiffness_total / max(1, arrivals), 6),
         coordination_warp_events_count=int(warp_events_count),
+        evaluated_task_count=int(arrivals),
+        occupancy_query_count=int(occupancy_index.query_count),
+        conflict_resolution_count=int(conflict_resolution_count),
+        occupancy_conflict_trace=tuple(),
     )
 
 
@@ -397,6 +407,7 @@ def _run_native_coordination_sim(
     pick_zone_conflicts = 0
     place_zone_conflicts = 0
     blocked_release_events = 0
+    conflict_resolution_count = 0
     total_shared_zone_occupied_time = 0.0
     total_corridor_occupied_time = 0.0
     motion_shared_volume_total = 0.0
@@ -406,6 +417,7 @@ def _run_native_coordination_sim(
     motion_stiffness_total = 0.0
     motion_archetype_counts: dict[str, int] = {}
     warp_events_count = 0
+    conflict_trace: list[dict[str, Any]] = []
     place_state = _init_place_state(task_model)
 
     for task_idx, arrival_time in enumerate(arrival_times):
@@ -442,6 +454,7 @@ def _run_native_coordination_sim(
         )
         if conflicts:
             blocking_events += 1
+            conflict_resolution_count += len(conflicts)
             delay_to_release = max(float(conflict["delay_to_release"]) for conflict in conflicts)
             start_time += delay_to_release
             total_reservation_delay += delay_to_release
@@ -456,6 +469,31 @@ def _run_native_coordination_sim(
             blocked_release_events += sum(int(conflict["blocked_release"]) for conflict in conflicts)
             interference_events += len(conflicts)
             warp_events_count += sum(int(conflict.get("warp_only_resolved", 0)) for conflict in conflicts)
+            conflict_trace.append(
+                {
+                    "task_id": task_instance.task_id,
+                    "worker_id": str(workers[worker_idx]["worker_id"]),
+                    "arrival_time_s": round(float(arrival_time), 6),
+                    "proposed_start_time_s": round(float(queued_start), 6),
+                    "resolved_start_time_s": round(float(start_time), 6),
+                    "conflict_count": len(conflicts),
+                    "conflicts": tuple(
+                        {
+                            "other_reservation_id": str(conflict["other_plan"].get("reservation_id", "")),
+                            "delay_to_release_s": round(float(conflict["delay_to_release"]), 6),
+                            "shared_zone_delay_s": round(float(conflict["shared_zone_delay"]), 6),
+                            "corridor_delay_s": round(float(conflict["corridor_delay"]), 6),
+                            "pick_zone_delay_s": round(float(conflict["pick_zone_delay"]), 6),
+                            "place_zone_delay_s": round(float(conflict["place_zone_delay"]), 6),
+                            "severity": round(float(conflict.get("severity", 0.0)), 6),
+                            "buffer_gap_m": round(float(conflict.get("buffer_gap", 0.0)), 6),
+                            "path_distance_m": round(float(conflict.get("path_distance", 0.0)), 6),
+                            "blocked_release": bool(conflict.get("blocked_release", False)),
+                        }
+                        for conflict in conflicts
+                    ),
+                }
+            )
             reservation_plan = _native_reservation_plan(
                 worker_id=str(workers[worker_idx]["worker_id"]),
                 task=task_instance,
@@ -582,6 +620,10 @@ def _run_native_coordination_sim(
         motion_selected_archetype=selected_archetype,
         motion_manifold_stiffness_mean=round(motion_stiffness_total / max(1, arrivals), 6),
         coordination_warp_events_count=int(warp_events_count),
+        evaluated_task_count=int(arrivals),
+        occupancy_query_count=int(occupancy_index.query_count),
+        conflict_resolution_count=int(conflict_resolution_count),
+        occupancy_conflict_trace=tuple(conflict_trace),
     )
 
 
@@ -666,6 +708,7 @@ def _resolve_reservations(
     blocked_release_events = 0
     warp_events = 0
     conflict_load = 0.0
+    conflict_resolution_count = 0
     plan = _reservation_plan(candidate, worker, task, start_time, service_time, task_model, motion_plan=motion_plan)
     for _ in range(len(reservation_table) + 6):
         conflicts = _detect_reservation_conflicts(plan, reservation_table, task_model, occupancy_index=occupancy_index)
@@ -685,10 +728,12 @@ def _resolve_reservations(
                     "blocked_release_events": blocked_release_events,
                     "interference_events": interference_events,
                     "warp_events": warp_events,
+                    "conflict_resolution_count": conflict_resolution_count,
                     "conflict_load": round(conflict_load, 6),
                 },
             )
         updated = False
+        conflict_resolution_count += len(conflicts)
         for conflict in conflicts:
             interference_events += conflict_gain
             conflict_load += float(conflict.get("severity", 0.0))
@@ -737,6 +782,7 @@ def _resolve_reservations(
             "blocked_release_events": blocked_release_events,
             "interference_events": interference_events,
             "warp_events": warp_events,
+            "conflict_resolution_count": conflict_resolution_count,
             "conflict_load": round(conflict_load, 6),
         },
     )
@@ -800,6 +846,7 @@ def _resolve_direct_reservations_fast_workers(
     place_zone_conflicts = 0
     interference_events = 0
     blocked_release_events = 0
+    conflict_resolution_count = 0
     conflict_gain = _coordination_conflict_gain(candidate)
     worker = workers[worker_idx]
     for _ in range(len(workers) + 4):
@@ -816,6 +863,7 @@ def _resolve_direct_reservations_fast_workers(
             conflict = _reservation_conflict(candidate, worker, other, plan, other_plan, task_model)
             if not conflict["conflict"]:
                 continue
+            conflict_resolution_count += 1
             interference_events += conflict_gain
             next_start = max(next_start, start_time + float(conflict["delay_to_release"]))
             total_shared_zone_delay += float(conflict["shared_zone_delay"])
@@ -853,6 +901,7 @@ def _resolve_direct_reservations_fast_workers(
             "blocked_release_events": blocked_release_events,
             "interference_events": interference_events,
             "warp_events": 0,
+            "conflict_resolution_count": conflict_resolution_count,
             "conflict_load": round(total_shared_zone_delay + total_corridor_delay, 6),
         },
     )

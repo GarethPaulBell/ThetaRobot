@@ -99,6 +99,18 @@ native_motion_planner:
   iteration_cap: 16
   brake_yield_pause_s: 0.18
 
+# Stage 10 makes the native benchmark legible as an engineering artifact:
+# budget status, replay exports, and conflict traces are all explicit outputs.
+production_benchmark:
+  candidate_runtime_budget_s: 1.0
+  benchmark_runtime_budget_s: 60.0
+  sensitivity_runtime_budget_s: 5.0
+  debug_max_serialized_tasks: 4
+  debug_max_conflicts: 24
+  export_trajectory_debug: true
+  export_occupancy_conflict_trace: true
+  export_failure_case_replay: true
+
 reachable_volume_motion:
   enabled_archetypes:
     - direct_corridor

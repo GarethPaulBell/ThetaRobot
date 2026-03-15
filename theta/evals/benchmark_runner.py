@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import sys
+from time import perf_counter
 from typing import Any
 
 import yaml
@@ -11,7 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from benchmark.architecture_types import instantiate_machine_candidates, load_machine_genotypes
+from benchmark.architecture_types import (
+    instantiate_candidate_machine_runtime,
+    instantiate_machine_candidates,
+    load_machine_genotypes,
+)
 from theta_core.experiment_log import (
     save_json,
     utc_run_id,
@@ -19,7 +24,12 @@ from theta_core.experiment_log import (
     write_markdown_report,
 )
 from evals.sensitivity_runner import summarize_sensitivity
+from theta_core.coordination_sim import run_coordination_sim
+from theta_core.reachability import precheck_reachability
 from theta_core.search import evaluate_seed, summarize_reproducibility
+from theta_core.task_sampler import sample_feasibility_tasks
+from theta_core.trajectory_estimator import estimate_trajectory
+from theta_core.trajectory_solver import plan_machine_task_trajectory
 
 
 def load_and_validate_configs(repo_root: Path) -> dict[str, Any]:
@@ -72,6 +82,7 @@ def run_benchmark(
     run_root_override: Path | None = None,
     write_latest_pointer: bool = True,
 ) -> dict[str, Any]:
+    benchmark_start = perf_counter()
     cfg = load_and_validate_configs(repo_root)
     if overrides:
         _apply_run_overrides(repo_root, cfg, overrides)
@@ -118,6 +129,7 @@ def run_benchmark(
             },
         )
         run_files.append(str(seed_json))
+    benchmark_runtime_s = perf_counter() - benchmark_start
 
     reproducibility = summarize_reproducibility(seed_results)
     global_leaderboard = _global_leaderboard(seed_results)
@@ -125,7 +137,9 @@ def run_benchmark(
     baseline_family = proof["baseline"]["family"]
     baseline_best = _best_from_family(global_leaderboard, baseline_family)
     baseline_nominal = _nominal_baseline(seed_results, global_leaderboard)
+    sensitivity_start = perf_counter()
     sensitivity_summary = summarize_sensitivity([Path(path) for path in run_files])
+    sensitivity_runtime_s = perf_counter() - sensitivity_start
     feasibility_summary = _feasibility_summary(seed_results)
     catalog_coverage_summary = _catalog_coverage_summary(
         seed_results=seed_results,
@@ -139,6 +153,21 @@ def run_benchmark(
     motion_archetype_summary = _motion_archetype_summary(global_leaderboard)
     evaluation_mode_summary = _evaluation_mode_summary(global_leaderboard)
     architecture_summary = _architecture_summary(global_leaderboard)
+    production_benchmark_summary = _production_benchmark_summary(
+        task_model=cfg["task_model"],
+        scoring=cfg["scoring"],
+        global_leaderboard=global_leaderboard,
+        benchmark_runtime_s=benchmark_runtime_s,
+        sensitivity_runtime_s=sensitivity_runtime_s,
+    )
+    production_debug_artifacts = _write_production_debug_exports(
+        run_root=run_root,
+        summary_path=run_root / "summary.json",
+        run_files=run_files,
+        seed_results=seed_results,
+        global_leaderboard=global_leaderboard,
+        task_model=cfg["task_model"],
+    )
     verdict_summary = _classify_result(
         proof=proof,
         scoring=cfg["scoring"],
@@ -170,6 +199,8 @@ def run_benchmark(
         "motion_archetype_summary": motion_archetype_summary,
         "evaluation_mode_summary": evaluation_mode_summary,
         "architecture_summary": architecture_summary,
+        "production_benchmark_summary": production_benchmark_summary,
+        "production_debug_artifacts": production_debug_artifacts,
         "verdict_summary": verdict_summary,
         "global_leaderboard": global_leaderboard,
         "top_per_family": top_per_family,
@@ -242,6 +273,8 @@ def run_benchmark(
         motion_archetype_summary=motion_archetype_summary,
         evaluation_mode_summary=evaluation_mode_summary,
         architecture_summary=architecture_summary,
+        production_benchmark_summary=production_benchmark_summary,
+        production_debug_artifacts=production_debug_artifacts,
         verdict_summary=verdict_summary,
     )
     return summary
@@ -444,6 +477,22 @@ def _validate_task_model(task_model: dict[str, Any]) -> None:
                 "brake_yield_pause_s",
             ],
             "task_model.native_motion_planner",
+        )
+    production_benchmark = task_model.get("production_benchmark")
+    if production_benchmark is not None:
+        _require_fields(
+            production_benchmark,
+            [
+                "candidate_runtime_budget_s",
+                "benchmark_runtime_budget_s",
+                "sensitivity_runtime_budget_s",
+                "debug_max_serialized_tasks",
+                "debug_max_conflicts",
+                "export_trajectory_debug",
+                "export_occupancy_conflict_trace",
+                "export_failure_case_replay",
+            ],
+            "task_model.production_benchmark",
         )
 
 
@@ -985,6 +1034,340 @@ def _evaluation_mode_summary(global_leaderboard: list[dict[str, Any]]) -> dict[s
         "winner_evaluation_mode": str(global_leaderboard[0]["metrics"].get("evaluation_mode", "proxy_mode")),
         "native_mode_fraction_top10": round(native_count / len(top_rows), 6),
         "native_mode_count_top10": native_count,
+    }
+
+
+def _production_benchmark_summary(
+    *,
+    task_model: dict[str, Any],
+    scoring: dict[str, Any],
+    global_leaderboard: list[dict[str, Any]],
+    benchmark_runtime_s: float,
+    sensitivity_runtime_s: float,
+) -> dict[str, Any]:
+    config = task_model.get("production_benchmark", {})
+    candidate_budget = float(config.get("candidate_runtime_budget_s", 0.0))
+    benchmark_budget = float(config.get("benchmark_runtime_budget_s", 0.0))
+    sensitivity_budget = float(config.get("sensitivity_runtime_budget_s", 0.0))
+    candidate_runtimes = [
+        float(row["metrics"].get("candidate_runtime_s", 0.0))
+        for row in global_leaderboard
+    ]
+    runtime_per_task = [
+        float(row["metrics"].get("candidate_runtime_per_task_s", 0.0))
+        for row in global_leaderboard
+    ]
+    planner_iterations = [
+        int(row["metrics"].get("trajectory_planner_iteration_count", 0))
+        for row in global_leaderboard
+    ]
+    occupancy_queries = [
+        int(row["metrics"].get("coordination_occupancy_query_count", 0))
+        for row in global_leaderboard
+    ]
+    conflict_resolutions = [
+        int(row["metrics"].get("coordination_conflict_resolution_count", 0))
+        for row in global_leaderboard
+    ]
+    native_count = sum(1 for row in global_leaderboard if str(row["metrics"].get("evaluation_mode", "")) == "native_mode")
+    surrogate_fraction = _surrogate_fraction_summary(scoring)
+    omitted_realism_terms = [
+        "full obstacle-aware continuous collision geometry against arbitrary scene meshes",
+        "globally optimal trajectory optimization with jerk-limited control and replanning",
+        "closed-loop execution feedback, uncertainty propagation, and recovery policies",
+        "BOM-level integration, commissioning, maintenance, and controls cost estimation",
+    ]
+    return {
+        "candidate_runtime_budget_s": round(candidate_budget, 6),
+        "benchmark_runtime_budget_s": round(benchmark_budget, 6),
+        "sensitivity_runtime_budget_s": round(sensitivity_budget, 6),
+        "max_candidate_runtime_s": round(max(candidate_runtimes), 6) if candidate_runtimes else 0.0,
+        "mean_candidate_runtime_s": round(sum(candidate_runtimes) / len(candidate_runtimes), 6)
+        if candidate_runtimes
+        else 0.0,
+        "mean_candidate_runtime_per_task_s": round(sum(runtime_per_task) / len(runtime_per_task), 6)
+        if runtime_per_task
+        else 0.0,
+        "benchmark_runtime_s": round(benchmark_runtime_s, 6),
+        "sensitivity_runtime_s": round(sensitivity_runtime_s, 6),
+        "candidate_runtime_budget_pass": bool(candidate_runtimes) and max(candidate_runtimes) <= candidate_budget,
+        "benchmark_runtime_budget_pass": benchmark_runtime_s <= benchmark_budget,
+        "sensitivity_runtime_budget_pass": sensitivity_runtime_s <= sensitivity_budget,
+        "planner_iteration_count_mean": round(sum(planner_iterations) / len(planner_iterations), 6)
+        if planner_iterations
+        else 0.0,
+        "planner_iteration_count_max": max(planner_iterations) if planner_iterations else 0,
+        "occupancy_query_count_mean": round(sum(occupancy_queries) / len(occupancy_queries), 6)
+        if occupancy_queries
+        else 0.0,
+        "occupancy_query_count_max": max(occupancy_queries) if occupancy_queries else 0,
+        "conflict_resolution_count_mean": round(sum(conflict_resolutions) / len(conflict_resolutions), 6)
+        if conflict_resolutions
+        else 0.0,
+        "conflict_resolution_count_max": max(conflict_resolutions) if conflict_resolutions else 0,
+        "native_mode_fraction_all": round(native_count / len(global_leaderboard), 6) if global_leaderboard else 0.0,
+        "simplified_surrogate_term_fraction": surrogate_fraction["term_fraction"],
+        "simplified_surrogate_weight_fraction": surrogate_fraction["weight_fraction"],
+        "remaining_surrogate_terms": surrogate_fraction["remaining_surrogate_terms"],
+        "omitted_realism_terms": omitted_realism_terms,
+        "runtime_budget_downgrade_applied": False,
+        "runtime_budget_downgrade_reason": None,
+        "debug_exports_enabled": {
+            "trajectory_debug": bool(config.get("export_trajectory_debug", False)),
+            "occupancy_conflict_trace": bool(config.get("export_occupancy_conflict_trace", False)),
+            "failure_case_replay": bool(config.get("export_failure_case_replay", False)),
+        },
+    }
+
+
+def _surrogate_fraction_summary(scoring: dict[str, Any]) -> dict[str, Any]:
+    primary = scoring.get("primary_objective", {})
+    native_terms = {
+        "throughput_weight": float(primary.get("throughput_weight", 0.0)),
+        "throughput_deficit_weight": float(primary.get("throughput_deficit_weight", 0.0)),
+        "conflict_weight": float(primary.get("conflict_weight", 0.0)),
+        "waiting_time_weight": float(primary.get("waiting_time_weight", 0.0)),
+        "utilisation_balance_weight": float(primary.get("utilisation_balance_weight", 0.0)),
+    }
+    surrogate_terms = {
+        "capex_weight": float(primary.get("capex_weight", 0.0)),
+        "complexity_weight": float(primary.get("complexity_weight", 0.0)),
+    }
+    total_weight = sum(native_terms.values()) + sum(surrogate_terms.values())
+    total_term_count = len(native_terms) + len(surrogate_terms)
+    return {
+        "term_fraction": round(len(surrogate_terms) / max(1, total_term_count), 6),
+        "weight_fraction": round(sum(surrogate_terms.values()) / max(1e-9, total_weight), 6),
+        "remaining_surrogate_terms": sorted(surrogate_terms),
+    }
+
+
+def _write_production_debug_exports(
+    *,
+    run_root: Path,
+    summary_path: Path,
+    run_files: list[str],
+    seed_results: list[dict[str, Any]],
+    global_leaderboard: list[dict[str, Any]],
+    task_model: dict[str, Any],
+) -> dict[str, str]:
+    config = task_model.get("production_benchmark", {})
+    debug_dir = run_root / "debug"
+    debug_dir.mkdir(parents=True, exist_ok=True)
+    artifacts: dict[str, str] = {}
+    winner = global_leaderboard[0] if global_leaderboard else None
+
+    if winner is not None:
+        manifest = {
+            "candidate_id": winner["candidate"]["candidate_id"],
+            "genotype_id": winner["candidate"].get("genotype_id"),
+            "seed": int(winner["candidate"]["seed"]),
+            "evaluation_mode": winner["metrics"].get("evaluation_mode"),
+            "summary_path": str(summary_path),
+            "seed_run_path": next(
+                (path for path in run_files if f"seed_{int(winner['candidate']['seed'])}" in str(path)),
+                None,
+            ),
+        }
+        manifest_path = debug_dir / "winner_replay_manifest.json"
+        save_json(manifest_path, manifest)
+        artifacts["winner_replay_manifest"] = str(manifest_path)
+
+        if bool(config.get("export_trajectory_debug", False)):
+            trajectory_payload = _winner_trajectory_debug_payload(
+                winner["candidate"],
+                task_model,
+                max_tasks=int(config.get("debug_max_serialized_tasks", 4)),
+            )
+            trajectory_path = debug_dir / "winner_trajectory_replay.json"
+            save_json(trajectory_path, trajectory_payload)
+            artifacts["winner_trajectory_replay"] = str(trajectory_path)
+
+        if bool(config.get("export_occupancy_conflict_trace", False)):
+            trace_payload = _winner_occupancy_trace_payload(
+                winner["candidate"],
+                task_model,
+                seed=int(winner["candidate"]["seed"]),
+                max_conflicts=int(config.get("debug_max_conflicts", 24)),
+            )
+            trace_path = debug_dir / "winner_occupancy_conflict_trace.json"
+            save_json(trace_path, trace_payload)
+            artifacts["winner_occupancy_conflict_trace"] = str(trace_path)
+
+    if bool(config.get("export_failure_case_replay", False)):
+        failure_payload = _failure_case_replay_payload(
+            seed_results=seed_results,
+            task_model=task_model,
+            max_tasks=int(config.get("debug_max_serialized_tasks", 4)),
+        )
+        if failure_payload is not None:
+            failure_path = debug_dir / "failure_case_replay.json"
+            save_json(failure_path, failure_payload)
+            artifacts["failure_case_replay"] = str(failure_path)
+
+    return artifacts
+
+
+def _winner_trajectory_debug_payload(
+    candidate: dict[str, Any],
+    task_model: dict[str, Any],
+    *,
+    max_tasks: int,
+) -> dict[str, Any]:
+    payload = {
+        "candidate_id": candidate["candidate_id"],
+        "genotype_id": candidate.get("genotype_id"),
+        "family": candidate["family"],
+        "planner_mode": "unavailable",
+        "task_count": 0,
+        "tasks": [],
+    }
+    if not isinstance(candidate.get("machine_genotype"), dict):
+        return payload
+    try:
+        runtime = instantiate_candidate_machine_runtime(candidate)
+    except ValueError:
+        return payload
+    tasks = list(sample_feasibility_tasks(task_model, runtime.workspace))[:max_tasks]
+    payload["task_count"] = len(tasks)
+    serialized_tasks: list[dict[str, Any]] = []
+    for task in tasks:
+        bundle = plan_machine_task_trajectory(runtime, task, task_model)
+        serialized_tasks.append(
+            {
+                "task": _serialize_task_instance(task),
+                "planner_mode": bundle.planner_mode,
+                "candidate_count": len(bundle.candidates),
+                "selected_plan": _serialize_selected_plan(bundle.selected),
+            }
+        )
+        payload["planner_mode"] = bundle.planner_mode
+    payload["tasks"] = serialized_tasks
+    return payload
+
+
+def _winner_occupancy_trace_payload(
+    candidate: dict[str, Any],
+    task_model: dict[str, Any],
+    *,
+    seed: int,
+    max_conflicts: int,
+) -> dict[str, Any]:
+    reach = precheck_reachability(candidate, task_model)
+    traj = estimate_trajectory(candidate, task_model, reach)
+    coord = run_coordination_sim(candidate, task_model, traj, seed)
+    return {
+        "candidate_id": candidate["candidate_id"],
+        "genotype_id": candidate.get("genotype_id"),
+        "seed": seed,
+        "evaluation_mode": coord.evaluation_mode,
+        "evaluated_task_count": coord.evaluated_task_count,
+        "occupancy_query_count": coord.occupancy_query_count,
+        "conflict_resolution_count": coord.conflict_resolution_count,
+        "conflict_trace_event_count": len(coord.occupancy_conflict_trace),
+        "conflicts": list(coord.occupancy_conflict_trace[:max_conflicts]),
+    }
+
+
+def _failure_case_replay_payload(
+    *,
+    seed_results: list[dict[str, Any]],
+    task_model: dict[str, Any],
+    max_tasks: int,
+) -> dict[str, Any] | None:
+    for result in seed_results:
+        candidates_by_id = {
+            str(candidate["candidate_id"]): candidate
+            for candidate in result.get("generated_candidates", [])
+        }
+        for rejected in result.get("rejected_candidates", []):
+            candidate = candidates_by_id.get(str(rejected["candidate_id"]))
+            if candidate is None:
+                continue
+            payload = {
+                "seed": int(result["seed"]),
+                "candidate_id": candidate["candidate_id"],
+                "genotype_id": candidate.get("genotype_id"),
+                "family": candidate["family"],
+                "rejection_reason": rejected.get("rejection_reason"),
+                "reachability_stage": rejected.get("reachability_stage"),
+                "dynamic_infeasible_reason": rejected.get("dynamic_infeasible_reason"),
+            }
+            if not isinstance(candidate.get("machine_genotype"), dict):
+                return payload
+            try:
+                runtime = instantiate_candidate_machine_runtime(candidate)
+            except ValueError:
+                return payload
+            tasks = list(sample_feasibility_tasks(task_model, runtime.workspace))[:max_tasks]
+            payload["tasks"] = [_serialize_task_instance(task) for task in tasks]
+            payload["reachability"] = _serialize_reachability(precheck_reachability(candidate, task_model))
+            trajectory_debug: list[dict[str, Any]] = []
+            for task in tasks:
+                bundle = plan_machine_task_trajectory(runtime, task, task_model)
+                trajectory_debug.append(
+                    {
+                        "task_id": task.task_id,
+                        "candidate_count": len(bundle.candidates),
+                        "selected_plan": _serialize_selected_plan(bundle.selected),
+                    }
+                )
+            payload["trajectory_debug"] = trajectory_debug
+            return payload
+    return None
+
+
+def _serialize_task_instance(task: Any) -> dict[str, Any]:
+    return {
+        "task_id": str(task.task_id),
+        "pick_point": [round(float(value), 6) for value in task.pick_point],
+        "place_point": [round(float(value), 6) for value in task.place_point],
+        "object_diameter_m": round(float(task.object_diameter_m), 6),
+        "object_mass_kg": round(float(task.object_mass_kg), 6),
+    }
+
+
+def _serialize_selected_plan(plan: Any | None) -> dict[str, Any] | None:
+    if plan is None:
+        return None
+    return {
+        "feasible": bool(plan.feasible),
+        "task_id": str(plan.task_id),
+        "archetype": str(plan.archetype),
+        "planner_mode": str(plan.planner_mode),
+        "total_time_s": round(float(plan.total_time_s), 6),
+        "path_length_m": round(float(plan.path_length_m), 6),
+        "energy_proxy": round(float(plan.energy_proxy), 6),
+        "clearance_margin": round(float(plan.clearance_margin), 6),
+        "shared_volume_exposure": round(float(plan.shared_volume_exposure), 6),
+        "local_zone_exposure": round(float(plan.local_zone_exposure), 6),
+        "segments": [
+            {
+                "segment_id": str(segment.segment_id),
+                "archetype": str(segment.archetype),
+                "start_time_s": round(float(segment.start_time_s), 6),
+                "end_time_s": round(float(segment.end_time_s), 6),
+                "waypoints": [
+                    [round(float(value), 6) for value in waypoint]
+                    for waypoint in segment.waypoints
+                ],
+            }
+            for segment in getattr(plan, "segments", ())
+        ],
+    }
+
+
+def _serialize_reachability(reachability: Any) -> dict[str, Any]:
+    return {
+        "feasible": bool(reachability.feasible),
+        "reason": str(reachability.reason),
+        "evaluation_stage": str(reachability.evaluation_stage),
+        "model_kind": str(reachability.model_kind),
+        "envelope_score": round(float(reachability.envelope_score), 6),
+        "source_access_ratio": round(float(reachability.source_access_ratio), 6),
+        "destination_access_ratio": round(float(reachability.destination_access_ratio), 6),
+        "corridor_overlap_ratio": round(float(reachability.corridor_overlap_ratio), 6),
+        "packaging_loss_ratio": round(float(reachability.packaging_loss_ratio), 6),
     }
 
 

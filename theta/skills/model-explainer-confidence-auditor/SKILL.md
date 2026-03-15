@@ -44,6 +44,8 @@ Read and use, where present:
 - `results/runs/<latest>/` outputs resolved from `results/reports/latest_run.json` when present
 - auditor outputs and benchmark reports, if present
 - `summary.json` fields such as `benchmark_mode` and `catalog_coverage_summary`, when present
+- `summary.json.production_benchmark_summary` and `summary.json.production_debug_artifacts`, when present
+- replay/debug artifacts under `results/runs/<latest>/debug/`, when present
 
 Base the report on the actual implementation first, then compare it to an ideal reference model.
 
@@ -165,16 +167,28 @@ Explain:
 - whether the winner is robust, conditional, or likely a search artifact
 - whether the naive 4-Cartesian baseline appears genuinely dominated
 - whether the benchmark is starting to reveal regime boundaries rather than a single winner
+- whether the run is inspectable and reproducible from saved replay artifacts
 
 Then score confidence.
 
-## 11. Confidence table
+## 11. Production hardening
+Explain:
+- whether runtime budgets were met for candidate / benchmark / sensitivity paths
+- whether the run used native or proxy evaluation in practice
+- what fraction of scoring still depends on simplified surrogate terms
+- which realism terms remain omitted
+- whether replay artifacts and occupancy conflict traces are present and informative
+- whether runtime budgets forced any approximation downgrade
+
+Then score confidence.
+
+## 12. Confidence table
 Finish with a compact table:
 
 | Model | Current approach | Confidence (1-5) | Main bias risk | Likely ranking impact | Upgrade priority |
 |---|---|---:|---|---|---:|
 
-## 12. Final verdict
+## 13. Final verdict
 End with:
 - Overall benchmark confidence: low / medium / medium-high / high
 - Why: one short paragraph
@@ -243,6 +257,23 @@ Ideal would be:
 State clearly:
 - what the ideal would do differently
 - whether that difference is likely to affect architecture ranking
+
+# Phase 10 emphasis
+
+When `production_benchmark_summary` exists, the audit must explicitly cite:
+- `candidate_runtime_budget_pass`
+- `benchmark_runtime_budget_pass`
+- `sensitivity_runtime_budget_pass`
+- `simplified_surrogate_term_fraction`
+- `remaining_surrogate_terms`
+- `omitted_realism_terms`
+- `runtime_budget_downgrade_applied`
+
+When `production_debug_artifacts` exists, the audit must say whether:
+- deterministic replay is actually available
+- serialized trajectory outputs are present
+- occupancy conflict traces are present
+- a failure-case replay is present
 
 # Tone and standards
 

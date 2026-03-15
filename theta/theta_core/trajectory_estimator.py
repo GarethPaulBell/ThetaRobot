@@ -46,6 +46,7 @@ class TrajectoryEstimate:
     planner_mode: str
     planned_task_count: int
     trajectory_segment_count: int
+    planner_iteration_count: int
     candidate_archetype_count: int
     admissible_archetype_count: int
     clearance_margin: float
@@ -183,6 +184,7 @@ def _trajectory_estimate_from_selection(
             planner_mode="proxy_kinodynamic",
             planned_task_count=1,
             trajectory_segment_count=max(1, len(selected_plan.waypoints) - 1),
+            planner_iteration_count=len(evaluations),
             candidate_archetype_count=plan_count,
             admissible_archetype_count=max(1, feasible_count),
             clearance_margin=selected_plan.clearance_margin,
@@ -215,6 +217,7 @@ def _trajectory_estimate_from_selection(
         planner_mode="proxy_kinodynamic",
         planned_task_count=0,
         trajectory_segment_count=max(1, len(selected_plan.waypoints) - 1),
+        planner_iteration_count=len(evaluations),
         candidate_archetype_count=plan_count,
         admissible_archetype_count=0,
         clearance_margin=selected_plan.clearance_margin,
@@ -256,6 +259,7 @@ def _infeasible_estimate(
         planner_mode="proxy_kinodynamic",
         planned_task_count=0,
         trajectory_segment_count=0,
+        planner_iteration_count=0,
         candidate_archetype_count=candidate_archetype_count,
         admissible_archetype_count=admissible_archetype_count,
         clearance_margin=float("-inf"),
@@ -299,8 +303,10 @@ def _estimate_native_trajectory(
     candidate_counts: list[int] = []
     feasible_counts: list[int] = []
     fallback_reason = "native_planner_produced_no_candidates"
+    planner_iteration_count = 0
     for task in tasks:
         bundle = plan_machine_task_trajectory(runtime, task, task_model, reachability=reachability)
+        planner_iteration_count += len(bundle.candidates)
         candidate_counts.append(len(bundle.candidates))
         feasible = [plan for plan in bundle.candidates if plan.feasible]
         feasible_counts.append(len(feasible))
@@ -323,6 +329,7 @@ def _estimate_native_trajectory(
             planner_mode="task_native",
             planned_task_count=0,
             trajectory_segment_count=0,
+            planner_iteration_count=planner_iteration_count,
             candidate_archetype_count=max(candidate_counts) if candidate_counts else 0,
             admissible_archetype_count=max(feasible_counts) if feasible_counts else 0,
             clearance_margin=float("-inf"),
@@ -356,6 +363,7 @@ def _estimate_native_trajectory(
         planner_mode="task_native",
         planned_task_count=len(selected_plans),
         trajectory_segment_count=int(round(statistics.mean(len(plan.segments) for plan in selected_plans))),
+        planner_iteration_count=planner_iteration_count,
         candidate_archetype_count=max(candidate_counts) if candidate_counts else 0,
         admissible_archetype_count=max(1, int(round(statistics.mean(feasible_counts)))) if feasible_counts else 1,
         clearance_margin=round(statistics.mean(plan.clearance_margin for plan in selected_plans), 6),

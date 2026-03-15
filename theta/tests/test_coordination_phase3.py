@@ -164,6 +164,10 @@ class CoordinationPhase3Tests(unittest.TestCase):
         self.assertEqual(traj.planner_mode, "task_native")
         self.assertEqual(result.evaluation_mode, "native_mode")
         self.assertGreaterEqual(result.completed_tasks, 0)
+        self.assertGreaterEqual(result.evaluated_task_count, 1)
+        self.assertGreaterEqual(result.occupancy_query_count, 0)
+        self.assertGreaterEqual(result.conflict_resolution_count, 0)
+        self.assertIsInstance(result.occupancy_conflict_trace, tuple)
 
 
 if __name__ == "__main__":

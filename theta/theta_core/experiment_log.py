@@ -77,6 +77,8 @@ def write_markdown_report(
     motion_archetype_summary: dict[str, Any] | None,
     evaluation_mode_summary: dict[str, Any] | None,
     architecture_summary: dict[str, Any] | None,
+    production_benchmark_summary: dict[str, Any] | None,
+    production_debug_artifacts: dict[str, Any] | None,
     verdict_summary: dict[str, Any] | None,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -217,6 +219,50 @@ def write_markdown_report(
         lines.append(f"- winner_evaluation_mode: `{evaluation_mode_summary.get('winner_evaluation_mode')}`")
         lines.append(f"- native_mode_fraction_top10: `{evaluation_mode_summary.get('native_mode_fraction_top10')}`")
         lines.append(f"- native_mode_count_top10: `{evaluation_mode_summary.get('native_mode_count_top10')}`")
+        lines.append("")
+    if production_benchmark_summary:
+        lines.append("## Production Hardening")
+        lines.append("")
+        lines.append(
+            f"- candidate_runtime_budget_pass: `{production_benchmark_summary.get('candidate_runtime_budget_pass')}`"
+        )
+        lines.append(
+            f"- benchmark_runtime_budget_pass: `{production_benchmark_summary.get('benchmark_runtime_budget_pass')}`"
+        )
+        lines.append(
+            f"- sensitivity_runtime_budget_pass: `{production_benchmark_summary.get('sensitivity_runtime_budget_pass')}`"
+        )
+        lines.append(f"- benchmark_runtime_s: `{production_benchmark_summary.get('benchmark_runtime_s')}`")
+        lines.append(f"- sensitivity_runtime_s: `{production_benchmark_summary.get('sensitivity_runtime_s')}`")
+        lines.append(
+            f"- planner_iteration_count_mean: `{production_benchmark_summary.get('planner_iteration_count_mean')}`"
+        )
+        lines.append(
+            f"- occupancy_query_count_mean: `{production_benchmark_summary.get('occupancy_query_count_mean')}`"
+        )
+        lines.append(
+            f"- conflict_resolution_count_mean: `{production_benchmark_summary.get('conflict_resolution_count_mean')}`"
+        )
+        lines.append(
+            f"- simplified_surrogate_term_fraction: `{production_benchmark_summary.get('simplified_surrogate_term_fraction')}`"
+        )
+        lines.append(
+            f"- simplified_surrogate_weight_fraction: `{production_benchmark_summary.get('simplified_surrogate_weight_fraction')}`"
+        )
+        lines.append(
+            f"- runtime_budget_downgrade_applied: `{production_benchmark_summary.get('runtime_budget_downgrade_applied')}`"
+        )
+        lines.append(
+            f"- remaining_surrogate_terms: `{production_benchmark_summary.get('remaining_surrogate_terms')}`"
+        )
+        for term in production_benchmark_summary.get("omitted_realism_terms", []):
+            lines.append(f"- omitted_realism_term: `{term}`")
+        lines.append("")
+    if production_debug_artifacts:
+        lines.append("## Replay Artifacts")
+        lines.append("")
+        for name, artifact_path in sorted(production_debug_artifacts.items()):
+            lines.append(f"- `{name}`: `{artifact_path}`")
         lines.append("")
     if architecture_summary:
         lines.append("## Architecture Summary")
