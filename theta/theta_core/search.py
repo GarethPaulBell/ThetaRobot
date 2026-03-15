@@ -178,6 +178,10 @@ def evaluate_seed(
                 "trajectory_traction_limit_force_n": traj.traction_limit_force_n,
                 "trajectory_warp_scale": traj.warp_scale,
                 "trajectory_dynamic_infeasible_reason": traj.dynamic_infeasible_reason,
+                "coordination_evaluation_mode": coord.evaluation_mode,
+                "evaluation_mode": "native_mode"
+                if traj.planner_mode == "task_native" and coord.evaluation_mode == "native_mode"
+                else "proxy_mode",
                 "throughput": coord.throughput,
                 "mover_utilisation": coord.mover_utilisation,
                 "waiting_time_s": coord.waiting_time_s,

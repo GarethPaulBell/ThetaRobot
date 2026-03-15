@@ -4,12 +4,18 @@ import math
 import random
 from typing import Any
 
+from benchmark.architecture_types import instantiate_candidate_machine_runtime
+
 from .motion_archetypes import build_motion_actuator_geometry, direct_corridor_only, evaluate_transfer_motion
 from .occupancy_index import ReservationOccupancyIndex
+from .runtime_types import task_instance_to_mapping
+from .task_sampler import sample_feasibility_tasks
+from .trajectory_solver import NativeTrajectoryPlan, plan_machine_task_trajectory
 
 
 @dataclass(frozen=True)
 class CoordinationResult:
+    evaluation_mode: str
     throughput: float
     mover_utilisation: float
     waiting_time_s: float
@@ -56,6 +62,11 @@ def run_coordination_sim(
     trajectory_time_s: float | Any,
     seed: int,
 ) -> CoordinationResult:
+    if _use_native_coordination(candidate, trajectory_time_s):
+        native_result = _run_native_coordination_sim(candidate, task_model, seed)
+        if native_result is not None:
+            return native_result
+
     horizon = float(task_model["evaluation_horizon_s"])
     arrival_cfg = task_model.get("arrival_process", {})
     target_arrival_rate = float(
@@ -277,6 +288,262 @@ def run_coordination_sim(
     )
 
     return CoordinationResult(
+        evaluation_mode="proxy_mode",
+        throughput=round(throughput, 6),
+        mover_utilisation=round(utilisation, 6),
+        waiting_time_s=round(waiting_avg, 6),
+        conflict_penalty=round(conflict_penalty, 6),
+        completed_tasks=completed,
+        queue_delay_s=round(total_queue_delay / max(1, arrivals), 6),
+        blocking_delay_s=round(reservation_delay_avg, 6),
+        interference_events=int(interference_events),
+        queue_event_fraction=round(queue_event_fraction, 6),
+        blocking_event_fraction=round(blocking_event_fraction, 6),
+        burst_arrival_fraction=round(burst_arrivals / max(1, arrivals), 6),
+        place_congestion_delay_s=round(total_place_congestion_delay / max(1, arrivals), 6),
+        retry_delay_s=round(total_retry_delay / max(1, arrivals), 6),
+        retry_event_fraction=round(retry_events / max(1, arrivals), 6),
+        retry_events=int(retry_events),
+        skipped_tasks=int(skipped_tasks),
+        skipped_task_fraction=round(skipped_tasks / max(1, arrivals), 6),
+        reservation_delay_s=round(total_reservation_delay / max(1, arrivals), 6),
+        shared_zone_delay_s=round(total_shared_zone_delay / max(1, arrivals), 6),
+        corridor_delay_s=round(total_corridor_delay / max(1, arrivals), 6),
+        shared_zone_conflicts=int(shared_zone_conflicts),
+        corridor_conflicts=int(corridor_conflicts),
+        pick_zone_delay_s=round(total_pick_zone_delay / max(1, arrivals), 6),
+        place_zone_delay_s=round(total_place_zone_delay / max(1, arrivals), 6),
+        pick_zone_conflicts=int(pick_zone_conflicts),
+        place_zone_conflicts=int(place_zone_conflicts),
+        blocked_release_events=int(blocked_release_events),
+        shared_zone_occupied_fraction=round(shared_zone_occupied_fraction, 6),
+        corridor_occupied_fraction=round(corridor_occupied_fraction, 6),
+        motion_archetype_selection_counts={key: int(value) for key, value in sorted(motion_archetype_counts.items())},
+        motion_non_direct_selection_rate=round(non_direct_count / max(1, arrivals), 6),
+        motion_shared_volume_exposure_mean=round(motion_shared_volume_total / max(1, arrivals), 6),
+        motion_local_zone_exposure_mean=round(motion_local_zone_total / max(1, arrivals), 6),
+        motion_blocked_release_risk_mean=round(motion_blocked_release_risk_total / max(1, arrivals), 6),
+        motion_packaging_violation_risk_mean=round(motion_packaging_risk_total / max(1, arrivals), 6),
+        motion_selected_archetype=selected_archetype,
+        motion_manifold_stiffness_mean=round(motion_stiffness_total / max(1, arrivals), 6),
+        coordination_warp_events_count=int(warp_events_count),
+    )
+
+
+def _use_native_coordination(candidate: dict[str, Any], trajectory_time_s: float | Any) -> bool:
+    return (
+        isinstance(candidate.get("machine_genotype"), dict)
+        and str(getattr(trajectory_time_s, "planner_mode", "")) == "task_native"
+    )
+
+
+def _run_native_coordination_sim(
+    candidate: dict[str, Any],
+    task_model: dict[str, Any],
+    seed: int,
+) -> CoordinationResult | None:
+    """Run the Stage 9 native coordination path for genotype-backed candidates."""
+
+    try:
+        runtime = instantiate_candidate_machine_runtime(candidate)
+    except ValueError:
+        return None
+
+    horizon = float(task_model["evaluation_horizon_s"])
+    arrival_cfg = task_model.get("arrival_process", {})
+    target_arrival_rate = float(
+        arrival_cfg.get("rate_fruit_per_s", task_model["throughput_target_fruit_per_s"])
+    )
+    rng = random.Random(seed)
+    arrival_times, burst_arrivals = _arrival_schedule(
+        target_arrival_rate=target_arrival_rate,
+        rng=rng,
+        task_model=task_model,
+        horizon_s=horizon,
+    )
+    task_bank = sample_feasibility_tasks(task_model, runtime.workspace)
+    if not task_bank:
+        return None
+
+    occupancy_index = ReservationOccupancyIndex()
+    workers = [
+        {
+            "worker_id": actuator.actuator_id,
+            "available_at": 0.0,
+            "reservation": None,
+        }
+        for actuator in runtime.actuators
+    ] or [{"worker_id": "worker_0", "available_at": 0.0, "reservation": None}]
+
+    arrivals = len(arrival_times)
+    completed = 0
+    skipped_tasks = 0
+    total_wait = 0.0
+    total_busy_time = 0.0
+    total_queue_delay = 0.0
+    total_reservation_delay = 0.0
+    total_shared_zone_delay = 0.0
+    total_corridor_delay = 0.0
+    total_pick_zone_delay = 0.0
+    total_place_zone_delay = 0.0
+    total_place_congestion_delay = 0.0
+    total_retry_delay = 0.0
+    queue_events = 0
+    blocking_events = 0
+    interference_events = 0
+    retry_events = 0
+    shared_zone_conflicts = 0
+    corridor_conflicts = 0
+    pick_zone_conflicts = 0
+    place_zone_conflicts = 0
+    blocked_release_events = 0
+    total_shared_zone_occupied_time = 0.0
+    total_corridor_occupied_time = 0.0
+    motion_shared_volume_total = 0.0
+    motion_local_zone_total = 0.0
+    motion_blocked_release_risk_total = 0.0
+    motion_packaging_risk_total = 0.0
+    motion_stiffness_total = 0.0
+    motion_archetype_counts: dict[str, int] = {}
+    warp_events_count = 0
+    place_state = _init_place_state(task_model)
+
+    for task_idx, arrival_time in enumerate(arrival_times):
+        occupancy_index.prune(arrival_time - 1e-9)
+        task_instance = task_bank[task_idx % len(task_bank)]
+        task_mapping = task_instance_to_mapping(task_instance)
+
+        bundle = plan_machine_task_trajectory(runtime, task_instance, task_model)
+        selected_plan = bundle.selected
+        if selected_plan is None or not selected_plan.feasible:
+            skipped_tasks += 1
+            continue
+
+        worker_idx = min(range(len(workers)), key=lambda idx: float(workers[idx]["available_at"]))
+        queued_start = max(arrival_time, float(workers[worker_idx]["available_at"]))
+        queue_delay = max(0.0, queued_start - arrival_time)
+        if queue_delay > 0.0:
+            queue_events += 1
+            total_queue_delay += queue_delay
+
+        start_time = queued_start
+        reservation_plan = _native_reservation_plan(
+            worker_id=str(workers[worker_idx]["worker_id"]),
+            task=task_instance,
+            plan=selected_plan,
+            start_time=start_time,
+            task_model=task_model,
+        )
+        conflicts = _detect_reservation_conflicts(
+            reservation_plan,
+            occupancy_index.active_plans(),
+            task_model,
+            occupancy_index=occupancy_index,
+        )
+        if conflicts:
+            blocking_events += 1
+            delay_to_release = max(float(conflict["delay_to_release"]) for conflict in conflicts)
+            start_time += delay_to_release
+            total_reservation_delay += delay_to_release
+            total_shared_zone_delay += sum(float(conflict["shared_zone_delay"]) for conflict in conflicts)
+            total_corridor_delay += sum(float(conflict["corridor_delay"]) for conflict in conflicts)
+            total_pick_zone_delay += sum(float(conflict["pick_zone_delay"]) for conflict in conflicts)
+            total_place_zone_delay += sum(float(conflict["place_zone_delay"]) for conflict in conflicts)
+            shared_zone_conflicts += sum(1 for conflict in conflicts if float(conflict["shared_zone_delay"]) > 0.0)
+            corridor_conflicts += sum(1 for conflict in conflicts if float(conflict["corridor_delay"]) > 0.0)
+            pick_zone_conflicts += sum(1 for conflict in conflicts if float(conflict["pick_zone_delay"]) > 0.0)
+            place_zone_conflicts += sum(1 for conflict in conflicts if float(conflict["place_zone_delay"]) > 0.0)
+            blocked_release_events += sum(int(conflict["blocked_release"]) for conflict in conflicts)
+            interference_events += len(conflicts)
+            warp_events_count += sum(int(conflict.get("warp_only_resolved", 0)) for conflict in conflicts)
+            reservation_plan = _native_reservation_plan(
+                worker_id=str(workers[worker_idx]["worker_id"]),
+                task=task_instance,
+                plan=selected_plan,
+                start_time=start_time,
+                task_model=task_model,
+            )
+
+        wait_time = max(0.0, start_time - arrival_time)
+        retry_count, retry_delay, skipped = _failure_adjustment(
+            task=task_mapping,
+            task_model=task_model,
+            base_service_time=selected_plan.total_time_s,
+            rng=rng,
+        )
+        retry_events += retry_count
+        total_retry_delay += retry_delay
+
+        actual_service_time = selected_plan.total_time_s + retry_delay
+        congestion_delay = 0.0
+        if not skipped:
+            congestion_delay = _place_congestion_delay(
+                task=task_mapping,
+                task_model=task_model,
+                start_time=start_time,
+                service_time=actual_service_time,
+                place_state=place_state,
+                rng=rng,
+            )
+            actual_service_time += congestion_delay
+            total_place_congestion_delay += congestion_delay
+
+        end_time = start_time + actual_service_time
+        if skipped:
+            skipped_tasks += 1
+        total_wait += wait_time
+        total_busy_time += _busy_time_within_horizon(start_time, end_time, horizon)
+        if end_time <= horizon and not skipped:
+            completed += 1
+
+        reservation_plan["place_end"] = end_time
+        reservation_plan["release_time"] = end_time
+        workers[worker_idx]["available_at"] = end_time
+        workers[worker_idx]["reservation"] = reservation_plan
+        occupancy_index.insert(reservation_plan)
+
+        total_shared_zone_occupied_time += (
+            float(reservation_plan["pick_end"]) - float(reservation_plan["pick_start"])
+            + float(reservation_plan["place_end"]) - float(reservation_plan["place_start"])
+        )
+        total_corridor_occupied_time += (
+            float(reservation_plan["transfer_end"]) - float(reservation_plan["transfer_start"])
+        ) * float(reservation_plan.get("shared_volume_exposure", 1.0))
+        motion_archetype_counts[selected_plan.archetype] = motion_archetype_counts.get(selected_plan.archetype, 0) + 1
+        motion_shared_volume_total += float(selected_plan.shared_volume_exposure)
+        motion_local_zone_total += float(selected_plan.local_zone_exposure)
+        motion_blocked_release_risk_total += float(selected_plan.blocked_release_risk)
+        motion_packaging_risk_total += float(selected_plan.packaging_violation_risk)
+        motion_stiffness_total += float(reservation_plan.get("manifold_stiffness", 0.0))
+
+    throughput = completed / horizon
+    utilisation = min(1.0, total_busy_time / max(1e-9, len(workers) * horizon))
+    waiting_avg = total_wait / max(1, arrivals)
+    queue_event_fraction = queue_events / max(1, arrivals)
+    blocking_event_fraction = blocking_events / max(1, arrivals)
+    avg_service_time = total_busy_time / max(1, completed + skipped_tasks)
+    reservation_delay_avg = total_reservation_delay / max(1, arrivals)
+    shared_zone_pressure = total_shared_zone_delay / max(0.1, arrivals * max(0.1, avg_service_time))
+    corridor_pressure = total_corridor_delay / max(0.1, arrivals * max(0.1, avg_service_time))
+    interference_pressure = interference_events / max(1, arrivals * len(workers))
+    shared_zone_occupied_fraction = total_shared_zone_occupied_time / max(0.1, len(workers) * horizon)
+    corridor_occupied_fraction = total_corridor_occupied_time / max(0.1, len(workers) * horizon)
+    stiffness_pressure = min(1.0, motion_stiffness_total / max(1, arrivals))
+    non_direct_count = sum(count for archetype, count in motion_archetype_counts.items() if archetype != "direct_corridor")
+    selected_archetype = max(motion_archetype_counts, key=motion_archetype_counts.get, default="none")
+    conflict_penalty = min(
+        1.0,
+        0.25 * (shared_zone_pressure / (1.0 + shared_zone_pressure))
+        + 0.25 * (corridor_pressure / (1.0 + corridor_pressure))
+        + 0.15 * interference_pressure
+        + 0.15 * min(1.0, shared_zone_occupied_fraction)
+        + 0.15 * min(1.0, corridor_occupied_fraction)
+        + 0.05 * min(1.0, blocked_release_events / max(1, arrivals))
+        + 0.16 * stiffness_pressure,
+    )
+
+    return CoordinationResult(
+        evaluation_mode="native_mode",
         throughput=round(throughput, 6),
         mover_utilisation=round(utilisation, 6),
         waiting_time_s=round(waiting_avg, 6),
@@ -684,6 +951,96 @@ def _reservation_plan(
         "candidate_family": str(candidate.get("family", "")),
         "candidate_params": dict(candidate.get("parameters", {})),
     }
+
+
+def _native_reservation_plan(
+    *,
+    worker_id: str,
+    task: Any,
+    plan: NativeTrajectoryPlan,
+    start_time: float,
+    task_model: dict[str, Any],
+) -> dict[str, Any]:
+    """Build a family-independent reservation plan from a native trajectory."""
+
+    total_time = max(0.1, float(plan.total_time_s))
+    pick_duration = 0.22 * total_time
+    place_duration = 0.22 * total_time
+    transfer_duration = max(0.08, total_time - pick_duration - place_duration)
+    pick_point = tuple(float(value) for value in task.pick_point)
+    place_point = tuple(float(value) for value in task.place_point)
+    transfer_polyline = _native_plan_polyline(plan, pick_point, place_point)
+    transfer_mid = transfer_polyline[min(len(transfer_polyline) - 1, len(transfer_polyline) // 2)]
+    pick_end = start_time + pick_duration
+    transfer_end = pick_end + transfer_duration
+    place_end = transfer_end + place_duration
+    avg_speed = _polyline_length_3d(transfer_polyline) / max(0.08, transfer_duration)
+    buffer_radius = max(0.05, 0.5 * float(task.object_diameter_m) + 0.04)
+    buffer_forward_extension = avg_speed * 0.04
+    stiffness = _compute_manifold_stiffness(
+        packaging_risk=float(plan.packaging_violation_risk),
+        clearance_margin=float(plan.clearance_margin),
+        traction_ratio=max(0.0, float(plan.tangential_force_n) / max(1.0, float(plan.traction_limit_force_n))),
+        family="native_runtime",
+    )
+    return {
+        "reservation_id": f"{worker_id}:{task.task_id}:{start_time:.6f}",
+        "pick_start": start_time,
+        "pick_end": pick_end,
+        "transfer_start": pick_end,
+        "transfer_end": transfer_end,
+        "place_start": transfer_end,
+        "place_end": place_end,
+        "release_time": place_end,
+        "pick_point": pick_point,
+        "place_point": place_point,
+        "transfer_mid": transfer_mid,
+        "transfer_polyline": transfer_polyline,
+        "worker_anchor": (0.0, 0.0),
+        "worker_point": pick_point,
+        "archetype": str(plan.archetype),
+        "shared_volume_exposure": float(plan.shared_volume_exposure),
+        "local_zone_exposure": float(plan.local_zone_exposure),
+        "blocked_release_risk": float(plan.blocked_release_risk),
+        "packaging_violation_risk": float(plan.packaging_violation_risk),
+        "clearance_margin": float(plan.clearance_margin),
+        "zone_exposure_map": {
+            "source_local": round(pick_duration / total_time, 6),
+            "destination_local": round(place_duration / total_time, 6),
+            "shared_corridor": round(transfer_duration / total_time, 6),
+            "high_clearance": round(max(0.0, float(plan.vertical_path_m) / max(0.1, float(plan.path_length_m))), 6),
+            "safe_shell": round(0.4 if str(plan.archetype) == "safe_shell" else 0.0, 6),
+            "congested_release_band": round(place_duration / total_time, 6),
+        },
+        "motion_plan": plan,
+        "transfer_duration": transfer_duration,
+        "buffer_radius_m": round(buffer_radius, 6),
+        "buffer_forward_extension_m": round(buffer_forward_extension, 6),
+        "avg_speed_m_per_s": round(avg_speed, 6),
+        "traction_ratio": round(max(0.0, float(plan.tangential_force_n) / max(1.0, float(plan.traction_limit_force_n))), 6),
+        "manifold_stiffness": round(stiffness, 6),
+        "warp_compression": 0.0,
+        "shape_warped": False,
+        "reservation_vector": _polyline_direction_3d(transfer_polyline),
+        "candidate_family": "native_runtime",
+        "candidate_params": {},
+    }
+
+
+def _native_plan_polyline(
+    plan: NativeTrajectoryPlan,
+    pick_point: tuple[float, float, float],
+    place_point: tuple[float, float, float],
+) -> tuple[tuple[float, float, float], ...]:
+    points: list[tuple[float, float, float]] = [pick_point]
+    for segment in plan.segments:
+        for point in segment.waypoints[1:]:
+            point_tuple = tuple(float(value) for value in point)
+            if point_tuple != points[-1]:
+                points.append(point_tuple)
+    if points[-1] != place_point:
+        points.append(place_point)
+    return tuple(points)
 
 
 def _reservation_plan_direct_fast(

@@ -137,6 +137,7 @@ def run_benchmark(
     contested_regime_summary = _contested_regime_summary(sensitivity_summary)
     coordination_summary = _coordination_summary(global_leaderboard)
     motion_archetype_summary = _motion_archetype_summary(global_leaderboard)
+    evaluation_mode_summary = _evaluation_mode_summary(global_leaderboard)
     architecture_summary = _architecture_summary(global_leaderboard)
     verdict_summary = _classify_result(
         proof=proof,
@@ -167,6 +168,7 @@ def run_benchmark(
         "contested_regime_summary": contested_regime_summary,
         "coordination_summary": coordination_summary,
         "motion_archetype_summary": motion_archetype_summary,
+        "evaluation_mode_summary": evaluation_mode_summary,
         "architecture_summary": architecture_summary,
         "verdict_summary": verdict_summary,
         "global_leaderboard": global_leaderboard,
@@ -238,6 +240,7 @@ def run_benchmark(
         contested_regime_summary=contested_regime_summary,
         coordination_summary=coordination_summary,
         motion_archetype_summary=motion_archetype_summary,
+        evaluation_mode_summary=evaluation_mode_summary,
         architecture_summary=architecture_summary,
         verdict_summary=verdict_summary,
     )
@@ -966,6 +969,22 @@ def _motion_archetype_summary(global_leaderboard: list[dict[str, Any]]) -> dict[
         "selected_frequency_by_family": selected_frequency_by_family,
         "non_direct_selection_rate_mean_per_family": _mean_map(non_direct_rates),
         "winner_selected_archetype": str(global_leaderboard[0]["metrics"].get("motion_selected_archetype", "direct_corridor")),
+    }
+
+
+def _evaluation_mode_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str, Any]:
+    if not global_leaderboard:
+        return {
+            "winner_evaluation_mode": None,
+            "native_mode_fraction_top10": None,
+            "native_mode_count_top10": 0,
+        }
+    top_rows = global_leaderboard[:10]
+    native_count = sum(1 for row in top_rows if str(row["metrics"].get("evaluation_mode", "")) == "native_mode")
+    return {
+        "winner_evaluation_mode": str(global_leaderboard[0]["metrics"].get("evaluation_mode", "proxy_mode")),
+        "native_mode_fraction_top10": round(native_count / len(top_rows), 6),
+        "native_mode_count_top10": native_count,
     }
 
 

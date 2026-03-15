@@ -75,6 +75,7 @@ def write_markdown_report(
     contested_regime_summary: dict[str, Any] | None,
     coordination_summary: dict[str, Any] | None,
     motion_archetype_summary: dict[str, Any] | None,
+    evaluation_mode_summary: dict[str, Any] | None,
     architecture_summary: dict[str, Any] | None,
     verdict_summary: dict[str, Any] | None,
 ) -> None:
@@ -209,6 +210,13 @@ def write_markdown_report(
                 f"- `{family}` non_direct_selection_rate_mean: "
                 f"`{motion_archetype_summary.get('non_direct_selection_rate_mean_per_family', {}).get(family)}`"
             )
+        lines.append("")
+    if evaluation_mode_summary:
+        lines.append("## Evaluation Mode")
+        lines.append("")
+        lines.append(f"- winner_evaluation_mode: `{evaluation_mode_summary.get('winner_evaluation_mode')}`")
+        lines.append(f"- native_mode_fraction_top10: `{evaluation_mode_summary.get('native_mode_fraction_top10')}`")
+        lines.append(f"- native_mode_count_top10: `{evaluation_mode_summary.get('native_mode_count_top10')}`")
         lines.append("")
     if architecture_summary:
         lines.append("## Architecture Summary")

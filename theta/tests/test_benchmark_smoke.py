@@ -37,6 +37,7 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("contested_regime_summary", summary_payload)
         self.assertIn("coordination_summary", summary_payload)
         self.assertIn("motion_archetype_summary", summary_payload)
+        self.assertIn("evaluation_mode_summary", summary_payload)
         self.assertIn("architecture_summary", summary_payload)
         self.assertIn("verdict_summary", summary_payload)
         self.assertIn("task_native_feasible_count_per_family", summary_payload["catalog_coverage_summary"])
@@ -48,6 +49,7 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("winner_place_zone_conflicts", summary_payload["coordination_summary"])
         self.assertIn("winner_shared_zone_occupied_fraction", summary_payload["coordination_summary"])
         self.assertIn("winner_selected_archetype", summary_payload["motion_archetype_summary"])
+        self.assertIn("winner_evaluation_mode", summary_payload["evaluation_mode_summary"])
         self.assertIn("winner_architecture_pareto_score", summary_payload["architecture_summary"])
         self.assertTrue(summary_payload["catalog_coverage_summary"]["catalog_balance_pass"])
         self.assertTrue(summary_payload["catalog_coverage_summary"]["feasible_representation_pass"])
@@ -55,6 +57,8 @@ class BenchmarkSmokeTests(unittest.TestCase):
             self.assertGreaterEqual(count, 2, family)
         self.assertTrue(summary_payload["baseline_nominal"]["feasible"])
         self.assertIn("trajectory_planner_mode", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_evaluation_mode", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("evaluation_mode", summary_payload["global_leaderboard"][0]["metrics"])
 
         run_root = summary.parent
         self.assertTrue((run_root / "global_leaderboard.csv").exists())

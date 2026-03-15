@@ -145,6 +145,26 @@ class CoordinationPhase3Tests(unittest.TestCase):
         self.assertIn("motion_manifold_stiffness_mean", metrics)
         self.assertIn("coordination_warp_events_count", metrics)
 
+    def test_native_coordination_mode_is_used_for_genotype_candidates(self) -> None:
+        from benchmark.architecture_types import instantiate_machine_candidates, load_machine_genotypes
+        from theta_core.reachability import precheck_reachability
+        from theta_core.trajectory_estimator import estimate_trajectory
+        from theta_core.coordination_sim import run_coordination_sim
+
+        task_model = yaml.safe_load((REPO_ROOT / "benchmark" / "task_model.yaml").read_text(encoding="utf-8"))
+        task_model["architecture_genotypes"]["enabled_ids"] = ["gantry_dense_heads"]
+        families_cfg = yaml.safe_load((REPO_ROOT / "benchmark" / "families.yaml").read_text(encoding="utf-8"))
+        records = load_machine_genotypes(REPO_ROOT, task_model, families_cfg)
+        candidate = instantiate_machine_candidates(records, families_cfg, seed=11, benchmark_version="test")[0]
+        reach = precheck_reachability(candidate, task_model)
+        traj = estimate_trajectory(candidate, task_model, reach)
+
+        result = run_coordination_sim(candidate, task_model, traj, seed=17)
+
+        self.assertEqual(traj.planner_mode, "task_native")
+        self.assertEqual(result.evaluation_mode, "native_mode")
+        self.assertGreaterEqual(result.completed_tasks, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
