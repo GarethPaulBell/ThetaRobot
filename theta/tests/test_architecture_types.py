@@ -134,6 +134,52 @@ class ArchitectureTypesTests(unittest.TestCase):
         self.assertEqual(candidate["parameters"]["stroke_angle_deg"], 180.0)
         self.assertEqual(candidate["machine_geometry"]["source_regions"][0]["radius_m"], 0.3)
 
+    def test_candidates_instantiate_native_machine_runtime(self) -> None:
+        from benchmark.architecture_types import (
+            instantiate_candidate_machine_runtime,
+            instantiate_machine_candidates,
+            load_machine_genotypes,
+        )
+        from theta_core.runtime_types import MachineRuntime
+
+        task_model = yaml.safe_load((REPO_ROOT / "benchmark" / "task_model.yaml").read_text(encoding="utf-8"))
+        task_model["architecture_genotypes"]["enabled_ids"] = [
+            "cartesian_baseline_nominal",
+            "gantry_dense_heads",
+            "rod_rail_assist_dual",
+        ]
+        full_families_cfg = yaml.safe_load((REPO_ROOT / "benchmark" / "families.yaml").read_text(encoding="utf-8"))
+
+        records = load_machine_genotypes(REPO_ROOT, task_model, full_families_cfg)
+        candidates = instantiate_machine_candidates(records, full_families_cfg, seed=11, benchmark_version="test")
+
+        runtimes = [instantiate_candidate_machine_runtime(candidate) for candidate in candidates]
+        self.assertTrue(all(isinstance(runtime, MachineRuntime) for runtime in runtimes))
+        self.assertEqual([runtime.family for runtime in runtimes], [candidate["family"] for candidate in candidates])
+        self.assertTrue(all(runtime.actuators for runtime in runtimes))
+        self.assertEqual(runtimes[0].workspace.discretization.occupancy_mode, "benchmark")
+
+    def test_motion_geometry_accepts_runtime_actuator(self) -> None:
+        from benchmark.architecture_types import instantiate_candidate_machine_runtime
+        from theta_core.motion_archetypes import build_motion_actuator_geometry
+
+        candidate = {
+            "candidate_id": "test_candidate",
+            "genotype_id": "gantry_dense_heads",
+            "family": "gantry_multi_head",
+            "runtime_contract": "native_machine_runtime_v1",
+            "machine_genotype": yaml.safe_load(
+                (REPO_ROOT / "benchmark" / "genotypes" / "gantry_dense_heads.yaml").read_text(encoding="utf-8")
+            )["machine"],
+        }
+
+        runtime = instantiate_candidate_machine_runtime(candidate)
+        motion_geometry = build_motion_actuator_geometry(runtime.primary_actuator())
+        bbox_min, bbox_max = motion_geometry.swept_volume().bounding_box()
+
+        self.assertLess(bbox_min[0], bbox_max[0])
+        self.assertGreater(motion_geometry.morphology.mass_kg, 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

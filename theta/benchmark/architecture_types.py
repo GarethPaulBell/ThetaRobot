@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from pathlib import Path
 import statistics
 from typing import Any
@@ -7,6 +8,21 @@ from typing import Any
 import yaml
 
 from theta_core.architecture_language import parse_family_specs
+from theta_core.geometry import (
+    ActuatorMorphology as GeometryActuatorMorphology,
+    generate_spatiotemporal_buffer,
+    generate_swept_volume,
+)
+from theta_core.runtime_types import (
+    ActuatorGeometry,
+    ActuatorRuntime,
+    ActuatorState,
+    BufferedOccupancy,
+    GeometryDiscretization,
+    MachineRuntime,
+    WorkspaceRegion,
+    WorkspaceState,
+)
 
 
 SUPPORTED_WORKSPACE_TYPES = {"linear_lane"}
@@ -14,6 +30,7 @@ SUPPORTED_ANCHOR_TYPES = {"fixed_point", "linear_rail"}
 SUPPORTED_MORPHOLOGY_FAMILIES = {"rigid_serial", "spine_sweep", "telescoping"}
 SUPPORTED_COORDINATION_MODES = {"independent", "shared_zone"}
 SUPPORTED_SOURCES = {"search", "baseline_nominal"}
+RUNTIME_CONTRACT_VERSION = "native_machine_runtime_v1"
 
 
 def load_machine_genotypes(
@@ -82,6 +99,7 @@ def instantiate_machine_candidates(
                 "seed": seed,
                 "benchmark_version": benchmark_version,
                 "source": record["source"],
+                "runtime_contract": RUNTIME_CONTRACT_VERSION,
                 "machine_genotype": machine,
                 "machine_geometry": dict(record["machine_geometry"]),
                 "architecture_diagnostics": dict(record["architecture_diagnostics"]),
@@ -89,6 +107,63 @@ def instantiate_machine_candidates(
             }
         )
     return candidates
+
+
+def instantiate_candidate_machine_runtime(
+    candidate: dict[str, Any],
+    *,
+    discretization: GeometryDiscretization | None = None,
+) -> MachineRuntime:
+    machine = candidate.get("machine_genotype")
+    if not isinstance(machine, dict):
+        raise ValueError("candidate does not contain machine_genotype")
+    normalized_machine = _normalize_machine_mapping({"machine": machine})
+    return build_machine_runtime(
+        machine=normalized_machine,
+        machine_id=str(candidate.get("genotype_id", candidate.get("candidate_id", "machine_runtime"))),
+        family=str(candidate.get("family", "")),
+        metadata={
+            "candidate_id": str(candidate.get("candidate_id", "")),
+            "genotype_name": str(candidate.get("genotype_name", "")),
+            "runtime_contract": str(candidate.get("runtime_contract", RUNTIME_CONTRACT_VERSION)),
+        },
+        discretization=discretization,
+    )
+
+
+def build_machine_runtime(
+    *,
+    machine: dict[str, Any],
+    machine_id: str,
+    family: str,
+    metadata: dict[str, Any] | None = None,
+    discretization: GeometryDiscretization | None = None,
+) -> MachineRuntime:
+    runtime_discretization = discretization or GeometryDiscretization()
+    workspace = _build_workspace_runtime(machine, machine_id, runtime_discretization)
+    actuators = tuple(
+        _build_actuator_runtime(
+            family=family,
+            actuator=actuator,
+            actuator_idx=idx,
+            discretization=runtime_discretization,
+        )
+        for idx, actuator in enumerate(machine.get("actuators", []))
+    )
+    coordination = machine.get("coordination", {})
+    return MachineRuntime(
+        machine_id=machine_id,
+        family=family,
+        workspace=workspace,
+        actuators=actuators,
+        coordination_mode=str(coordination.get("mode", "independent")),
+        overlap_graph=tuple(
+            tuple(str(item) for item in edge[:2])
+            for edge in coordination.get("overlap_graph", [])
+            if isinstance(edge, list) and len(edge) >= 2
+        ),
+        metadata=dict(metadata or {}),
+    )
 
 
 def architecture_pareto_score(
@@ -697,6 +772,199 @@ def _machine_geometry_facts(machine: dict[str, Any]) -> dict[str, Any]:
         "destination_regions": [dict(item) for item in workspace.get("destinations", [])],
         "actuators": [_machine_actuator_geometry(actuator) for actuator in machine.get("actuators", [])],
     }
+
+
+def _build_workspace_runtime(
+    machine: dict[str, Any],
+    machine_id: str,
+    discretization: GeometryDiscretization,
+) -> WorkspaceState:
+    workspace = machine["workspace"]
+    dims = workspace["dims"]
+    return WorkspaceState(
+        workspace_id=f"{machine_id}:workspace",
+        workspace_type=str(workspace.get("type", "linear_lane")),
+        bounds_min=(float(dims["x_min"]), float(dims["y_min"]), float(dims["z_min"])),
+        bounds_max=(float(dims["x_max"]), float(dims["y_max"]), float(dims["z_max"])),
+        sources=tuple(_workspace_region_runtime(item) for item in workspace.get("sources", [])),
+        destinations=tuple(_workspace_region_runtime(item) for item in workspace.get("destinations", [])),
+        obstacles=tuple(dict(item) for item in workspace.get("obstacles", [])),
+        discretization=discretization,
+    )
+
+
+def _workspace_region_runtime(region: dict[str, Any]) -> WorkspaceRegion:
+    center = region.get("center", [0.0, 0.0, 0.0])
+    return WorkspaceRegion(
+        region_id=str(region.get("id", "region")),
+        center=(float(center[0]), float(center[1]), float(center[2])),
+        radius_m=float(region.get("radius_m", 0.0)),
+    )
+
+
+def _build_actuator_runtime(
+    *,
+    family: str,
+    actuator: dict[str, Any],
+    actuator_idx: int,
+    discretization: GeometryDiscretization,
+) -> ActuatorRuntime:
+    actuator_id = str(actuator.get("id", f"actuator_{actuator_idx}"))
+    geometry_state = _build_runtime_actuator_state(actuator)
+    morphology_family = str(actuator.get("morphology", {}).get("family", ""))
+    morphology = _build_runtime_morphology(actuator)
+    swept_volume = generate_swept_volume(
+        morphology,
+        geometry_state.to_geometry_state(),
+        sample_count=discretization.spine_sample_count,
+    )
+    actuator_geometry = ActuatorGeometry(
+        actuator_id=actuator_id,
+        family=family,
+        morphology_family=morphology_family,
+        anchor_type=str(actuator.get("anchor", {}).get("type", "")),
+        morphology=morphology,
+        swept_volume=swept_volume,
+        metadata={
+            "dynamic_limits": dict(actuator.get("morphology", {}).get("dynamic_limits", {})),
+            "end_effector": dict(actuator.get("end_effector", {})),
+        },
+    )
+    buffer = generate_spatiotemporal_buffer(
+        swept_volume,
+        velocity=geometry_state.anchor_velocity,
+        max_deceleration_m_per_s2=max(1e-6, geometry_state.max_deceleration_m_per_s2),
+        control_latency_s=geometry_state.control_latency_s,
+    )
+    end_effector = actuator.get("end_effector", {})
+    return ActuatorRuntime(
+        actuator_id=actuator_id,
+        anchor_type=str(actuator.get("anchor", {}).get("type", "")),
+        end_effector_type=str(end_effector.get("type", "generic_proxy")),
+        payload_max_kg=float(end_effector.get("payload_max", 0.0)),
+        state=geometry_state,
+        geometry=actuator_geometry,
+        buffered_occupancy=BufferedOccupancy(
+            actuator_id=actuator_id,
+            base_volume=swept_volume,
+            buffer=buffer,
+            timestamp_s=geometry_state.timestamp_s,
+        ),
+        dynamic_limits=dict(actuator.get("morphology", {}).get("dynamic_limits", {})),
+        metadata={"family": family},
+    )
+
+
+def _build_runtime_actuator_state(actuator: dict[str, Any]) -> ActuatorState:
+    anchor = actuator.get("anchor", {})
+    params = anchor.get("params", {})
+    dynamic_limits = actuator.get("morphology", {}).get("dynamic_limits", {})
+    return ActuatorState(
+        internal_state=_runtime_internal_state(actuator),
+        anchor_position=_runtime_anchor_position(params),
+        anchor_velocity=(0.0, 0.0, 0.0),
+        normal_force=(0.0, 0.0, -_runtime_normal_force_n(actuator)),
+        traction_mu=float(anchor.get("traction_mu", 0.5)),
+        max_deceleration_m_per_s2=float(
+            dynamic_limits.get(
+                "max_deceleration_m_per_s2",
+                dynamic_limits.get("max_acceleration", dynamic_limits.get("max_acceleration_m_per_s2", 4.0)),
+            )
+        ),
+        control_latency_s=float(dynamic_limits.get("control_latency_s", 0.02)),
+        twist_rad=0.0,
+        rib_scale=1.0,
+        timestamp_s=0.0,
+    )
+
+
+def _build_runtime_morphology(actuator: dict[str, Any]) -> GeometryActuatorMorphology:
+    morphology = actuator.get("morphology", {})
+    params = morphology.get("params", {})
+    family = str(morphology.get("family", ""))
+    spine_length, link_lengths = _runtime_spine_and_links(family, params)
+    base_radius = float(params.get("base_radius", params.get("base_radius_m", 0.05)))
+    tip_radius = max(0.02, float(params.get("tip_radius_m", 0.7 * base_radius)))
+    dynamic_limits = dict(morphology.get("dynamic_limits", {}))
+    return GeometryActuatorMorphology(
+        family=family,
+        spine_length_m=spine_length,
+        base_radius_m=base_radius,
+        tip_radius_m=tip_radius,
+        link_lengths_m=link_lengths,
+        dynamic_limits=dynamic_limits,
+        mass_kg=float(dynamic_limits.get("mass_kg", _runtime_mass_kg(family, spine_length, link_lengths))),
+    )
+
+
+def _runtime_internal_state(actuator: dict[str, Any]) -> tuple[float, ...]:
+    morphology = actuator.get("morphology", {})
+    family = str(morphology.get("family", ""))
+    params = morphology.get("params", {})
+    if family == "rigid_serial":
+        link_lengths = params.get("link_lengths")
+        if isinstance(link_lengths, list) and link_lengths:
+            return tuple(0.0 for _ in link_lengths)
+        return (0.0,)
+    if family == "spine_sweep":
+        spine_length, _ = _runtime_spine_and_links(family, params)
+        stroke_angle = float(params.get("stroke_angle_deg", 0.0))
+        curvature = math.radians(stroke_angle) / max(0.25, spine_length) if stroke_angle > 0.0 else 0.0
+        return (1.0, curvature)
+    return (1.0,)
+
+
+def _runtime_anchor_position(params: dict[str, Any]) -> tuple[float, float, float]:
+    mount = params.get("mount_pt")
+    if isinstance(mount, list) and len(mount) == 3:
+        return (float(mount[0]), float(mount[1]), float(mount[2]))
+    start = params.get("start_pt")
+    if isinstance(start, list) and len(start) == 3:
+        return (float(start[0]), float(start[1]), float(start[2]))
+    return (
+        float(params.get("anchor_x_m", 0.0)),
+        float(params.get("anchor_y_m", 0.0)),
+        0.0,
+    )
+
+
+def _runtime_normal_force_n(actuator: dict[str, Any]) -> float:
+    dynamic_limits = actuator.get("morphology", {}).get("dynamic_limits", {})
+    mass_kg = float(dynamic_limits.get("mass_kg", 4.0))
+    return max(90.0, 2.4 * mass_kg * 9.81)
+
+
+def _runtime_spine_and_links(family: str, params: dict[str, Any]) -> tuple[float, tuple[float, ...]]:
+    if family == "rigid_serial":
+        link_lengths = params.get("link_lengths")
+        if isinstance(link_lengths, list) and link_lengths:
+            links = tuple(float(item) for item in link_lengths)
+            return (sum(links), links)
+        rod_length = float(params.get("rod_length_m", params.get("extended_length", 0.5)))
+        return (rod_length, (rod_length,))
+    if family == "spine_sweep":
+        spine_length = float(
+            params.get(
+                "spine_length_m",
+                params.get("travel_x_m", params.get("extended_length", params.get("rod_length_m", 0.8))),
+            )
+        )
+        return (spine_length, tuple())
+    telescoping_length = float(
+        params.get(
+            "extended_length",
+            params.get("travel_z_m", params.get("travel_x_m", params.get("travel_y_m", 1.0))),
+        )
+    )
+    return (telescoping_length, tuple())
+
+
+def _runtime_mass_kg(family: str, spine_length: float, link_lengths: tuple[float, ...]) -> float:
+    if family == "rigid_serial":
+        return 1.4 + 0.9 * max(1, len(link_lengths)) + 0.6 * spine_length
+    if family == "spine_sweep":
+        return 2.0 + 0.8 * spine_length
+    return 2.2 + 0.7 * spine_length
 
 
 def _machine_actuator_geometry(actuator: dict[str, Any]) -> dict[str, Any]:

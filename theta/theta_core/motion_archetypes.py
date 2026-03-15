@@ -5,7 +5,13 @@ from functools import lru_cache
 import math
 from typing import Any
 
-from .geometry import AnchorState, ActuatorMorphology, ActuatorState, generate_swept_volume
+from .geometry import (
+    AnchorState as GeometryAnchorState,
+    ActuatorMorphology as GeometryActuatorMorphology,
+    ActuatorState as GeometryActuatorState,
+    generate_swept_volume,
+)
+from .runtime_types import ActuatorRuntime, TaskInstance, task_instance_to_mapping
 
 
 MOTION_ARCHETYPES = (
@@ -57,15 +63,15 @@ class MotionPlanBundle:
 
 @dataclass(frozen=True)
 class MotionActuatorGeometry:
-    morphology: ActuatorMorphology
-    state: ActuatorState
+    morphology: GeometryActuatorMorphology
+    state: GeometryActuatorState
 
     def swept_volume(self):
         return generate_swept_volume(self.morphology, self.state)
 
 
 def build_motion_actuator_geometry(
-    candidate: dict[str, Any],
+    candidate: dict[str, Any] | ActuatorRuntime,
     *,
     anchor_position: tuple[float, float, float] = (0.0, 0.0, 0.0),
     anchor_velocity: tuple[float, float, float] = (0.0, 0.0, 0.0),
@@ -73,6 +79,11 @@ def build_motion_actuator_geometry(
     traction_mu: float = 0.5,
     timestamp_s: float = 0.0,
 ) -> MotionActuatorGeometry:
+    if isinstance(candidate, ActuatorRuntime):
+        return MotionActuatorGeometry(
+            morphology=candidate.geometry.morphology,
+            state=candidate.state.to_geometry_state(),
+        )
     params = candidate.get("parameters", {})
     family = str(candidate.get("family", ""))
     mover_count = max(1, int(candidate.get("mover_count", 1)))
@@ -81,7 +92,7 @@ def build_motion_actuator_geometry(
         params,
         mover_count,
     )
-    morphology = ActuatorMorphology(
+    morphology = GeometryActuatorMorphology(
         family=morphology_family,
         spine_length_m=spine_length_m,
         base_radius_m=base_radius_m,
@@ -90,7 +101,7 @@ def build_motion_actuator_geometry(
         dynamic_limits=dynamic_limits,
         mass_kg=float(dynamic_limits.get("mass_kg", 1.0)),
     )
-    anchor = AnchorState(
+    anchor = GeometryAnchorState(
         position=tuple(float(value) for value in anchor_position),
         velocity=tuple(float(value) for value in anchor_velocity),
         normal_force=tuple(float(value) for value in normal_force),
@@ -98,7 +109,7 @@ def build_motion_actuator_geometry(
         max_deceleration_m_per_s2=float(dynamic_limits.get("max_deceleration_m_per_s2", 4.0)),
         control_latency_s=float(dynamic_limits.get("control_latency_s", 0.0)),
     )
-    state = ActuatorState(
+    state = GeometryActuatorState(
         q=_candidate_internal_state(candidate),
         anchor=anchor,
         twist_rad=float(dynamic_limits.get("twist_rad", 0.0)),
@@ -226,31 +237,45 @@ def direct_corridor_only(task_model: dict[str, Any]) -> bool:
 
 
 def representative_transfer_task(task_model: dict[str, Any]) -> dict[str, Any]:
+    return task_instance_to_mapping(representative_task_instance(task_model))
+
+
+def representative_task_instance(task_model: dict[str, Any]) -> TaskInstance:
     pick_region = task_model.get("pick_region_m", [0.0, 0.0, 0.0])
     place_region = task_model.get("place_region_m", [0.0, 0.0, 0.0])
     handling = task_model.get("handling_variability", {})
     if not isinstance(handling, dict):
         handling = {}
-    return {
-        "pick": (0.5 * float(pick_region[0]), 0.5 * float(pick_region[1])),
-        "place": (0.5 * float(place_region[0]), 0.5 * float(place_region[1])),
-        "pick_height_m": 0.5 * float(pick_region[2]),
-        "place_height_m": 0.5 * float(place_region[2]),
-        "diameter_mm": _range_mean(task_model.get("diameter_mm", (0.0, 0.0))),
-        "mass_g": _range_mean(task_model.get("mass_g", (0.0, 0.0))),
-        "settle_time_s": _range_mean(handling.get("settle_time_s", (0.0, 0.0))),
-        "service_jitter": 0.0,
-    }
+    return TaskInstance(
+        task_id="representative_transfer",
+        pick_point=(
+            0.5 * float(pick_region[0]),
+            0.5 * float(pick_region[1]),
+            0.5 * float(pick_region[2]),
+        ),
+        place_point=(
+            0.5 * float(place_region[0]),
+            0.5 * float(place_region[1]),
+            0.5 * float(place_region[2]),
+        ),
+        object_mass_kg=0.001 * _range_mean(task_model.get("mass_g", (0.0, 0.0))),
+        object_diameter_m=0.001 * _range_mean(task_model.get("diameter_mm", (0.0, 0.0))),
+        settle_time_s=_range_mean(handling.get("settle_time_s", (0.0, 0.0))),
+        service_jitter_s=0.0,
+    )
 
 
 def evaluate_transfer_motion(
     candidate: dict[str, Any],
     task_model: dict[str, Any],
-    task: dict[str, Any] | None = None,
+    task: dict[str, Any] | TaskInstance | None = None,
     worker: dict[str, Any] | None = None,
     reachability: Any | None = None,
 ) -> MotionPlanBundle:
-    transfer_task = task or representative_transfer_task(task_model)
+    if isinstance(task, TaskInstance):
+        transfer_task = task_instance_to_mapping(task)
+    else:
+        transfer_task = task or representative_transfer_task(task_model)
     signature = _motion_signature(candidate, task_model, transfer_task, worker, reachability)
     return _evaluate_transfer_motion_from_signature(signature)
 
