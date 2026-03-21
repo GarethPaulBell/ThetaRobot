@@ -55,6 +55,8 @@ class TaskInstance:
     place_point: Vector3
     pick_region_id: str = "source"
     place_region_id: str = "destination"
+    scene_id: str = "scene_base"
+    scene_obstacles: tuple[dict[str, Any], ...] = tuple()
     object_mass_kg: float = 0.0
     object_diameter_m: float = 0.0
     settle_time_s: float = 0.0

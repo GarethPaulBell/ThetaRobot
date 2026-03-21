@@ -76,7 +76,11 @@ def write_markdown_report(
     coordination_summary: dict[str, Any] | None,
     motion_archetype_summary: dict[str, Any] | None,
     evaluation_mode_summary: dict[str, Any] | None,
+    scene_coverage_summary: dict[str, Any] | None,
+    execution_uncertainty_summary: dict[str, Any] | None,
+    simulation_bridge_summary: dict[str, Any] | None,
     architecture_summary: dict[str, Any] | None,
+    deployment_realism_summary: dict[str, Any] | None,
     production_benchmark_summary: dict[str, Any] | None,
     production_debug_artifacts: dict[str, Any] | None,
     verdict_summary: dict[str, Any] | None,
@@ -194,10 +198,19 @@ def write_markdown_report(
             f"- winner_corridor_occupied_fraction: `{coordination_summary.get('winner_corridor_occupied_fraction')}`"
         )
         lines.append(
+            f"- winner_scene_conditioned_conflicts: `{coordination_summary.get('winner_scene_conditioned_conflicts')}`"
+        )
+        lines.append(
+            f"- winner_scene_detour_reservations: `{coordination_summary.get('winner_scene_detour_reservations')}`"
+        )
+        lines.append(
             f"- top10_reservation_delay_s_mean: `{coordination_summary.get('top10_reservation_delay_s_mean')}`"
         )
         lines.append(
             f"- top10_corridor_conflicts_mean: `{coordination_summary.get('top10_corridor_conflicts_mean')}`"
+        )
+        lines.append(
+            f"- top10_scene_conditioned_conflicts_mean: `{coordination_summary.get('top10_scene_conditioned_conflicts_mean')}`"
         )
         lines.append("")
     if motion_archetype_summary:
@@ -219,6 +232,148 @@ def write_markdown_report(
         lines.append(f"- winner_evaluation_mode: `{evaluation_mode_summary.get('winner_evaluation_mode')}`")
         lines.append(f"- native_mode_fraction_top10: `{evaluation_mode_summary.get('native_mode_fraction_top10')}`")
         lines.append(f"- native_mode_count_top10: `{evaluation_mode_summary.get('native_mode_count_top10')}`")
+        lines.append("")
+    if scene_coverage_summary:
+        lines.append("## Scene Coverage")
+        lines.append("")
+        lines.append(f"- scene_realism_enabled: `{scene_coverage_summary.get('scene_realism_enabled')}`")
+        lines.append(f"- configured_scene_variant_count: `{scene_coverage_summary.get('configured_scene_variant_count')}`")
+        lines.append(f"- configured_scene_presets: `{scene_coverage_summary.get('configured_scene_presets')}`")
+        lines.append(f"- max_tasks_per_scene: `{scene_coverage_summary.get('max_tasks_per_scene')}`")
+        lines.append(f"- winner_scene_count: `{scene_coverage_summary.get('winner_scene_count')}`")
+        lines.append(
+            f"- winner_coordination_scene_count: `{scene_coverage_summary.get('winner_coordination_scene_count')}`"
+        )
+        lines.append(
+            f"- winner_scene_detour_task_fraction: `{scene_coverage_summary.get('winner_scene_detour_task_fraction')}`"
+        )
+        lines.append(
+            f"- winner_scene_obstacle_pressure_mean: `{scene_coverage_summary.get('winner_scene_obstacle_pressure_mean')}`"
+        )
+        lines.append(
+            f"- winner_refinement_task_fraction: `{scene_coverage_summary.get('winner_refinement_task_fraction')}`"
+        )
+        lines.append(
+            f"- winner_refinement_selected_tier: `{scene_coverage_summary.get('winner_refinement_selected_tier')}`"
+        )
+        lines.append(f"- top10_scene_count_mean: `{scene_coverage_summary.get('top10_scene_count_mean')}`")
+        lines.append(
+            f"- top10_coordination_scene_count_mean: `{scene_coverage_summary.get('top10_coordination_scene_count_mean')}`"
+        )
+        lines.append(
+            f"- top10_scene_detour_task_fraction_mean: `{scene_coverage_summary.get('top10_scene_detour_task_fraction_mean')}`"
+        )
+        lines.append(
+            f"- top10_scene_obstacle_pressure_mean: `{scene_coverage_summary.get('top10_scene_obstacle_pressure_mean')}`"
+        )
+        lines.append(
+            f"- top10_refinement_task_fraction_mean: `{scene_coverage_summary.get('top10_refinement_task_fraction_mean')}`"
+        )
+        lines.append("")
+    if execution_uncertainty_summary:
+        lines.append("## Execution Uncertainty")
+        lines.append("")
+        lines.append(
+            f"- execution_uncertainty_enabled: `{execution_uncertainty_summary.get('execution_uncertainty_enabled')}`"
+        )
+        lines.append(
+            f"- winner_execution_perturbed_task_fraction: `{execution_uncertainty_summary.get('winner_execution_perturbed_task_fraction')}`"
+        )
+        lines.append(
+            f"- winner_execution_recovery_event_fraction: `{execution_uncertainty_summary.get('winner_execution_recovery_event_fraction')}`"
+        )
+        lines.append(
+            f"- winner_execution_replan_event_fraction: `{execution_uncertainty_summary.get('winner_execution_replan_event_fraction')}`"
+        )
+        lines.append(
+            f"- winner_execution_failure_event_fraction: `{execution_uncertainty_summary.get('winner_execution_failure_event_fraction')}`"
+        )
+        lines.append(
+            f"- winner_execution_state_error_mean_m: `{execution_uncertainty_summary.get('winner_execution_state_error_mean_m')}`"
+        )
+        lines.append(
+            f"- winner_execution_latency_mean_s: `{execution_uncertainty_summary.get('winner_execution_latency_mean_s')}`"
+        )
+        lines.append(
+            f"- top10_execution_perturbed_task_fraction_mean: `{execution_uncertainty_summary.get('top10_execution_perturbed_task_fraction_mean')}`"
+        )
+        lines.append(
+            f"- top10_execution_recovery_event_fraction_mean: `{execution_uncertainty_summary.get('top10_execution_recovery_event_fraction_mean')}`"
+        )
+        lines.append(
+            f"- top10_execution_replan_event_fraction_mean: `{execution_uncertainty_summary.get('top10_execution_replan_event_fraction_mean')}`"
+        )
+        lines.append(
+            f"- top10_execution_failure_event_fraction_mean: `{execution_uncertainty_summary.get('top10_execution_failure_event_fraction_mean')}`"
+        )
+        lines.append("")
+    if simulation_bridge_summary:
+        lines.append("## Simulation Bridge")
+        lines.append("")
+        lines.append(f"- mode_label: `{simulation_bridge_summary.get('mode_label')}`")
+        lines.append(f"- scene_fidelity_level: `{simulation_bridge_summary.get('scene_fidelity_level')}`")
+        lines.append(f"- task_batch_size: `{simulation_bridge_summary.get('task_batch_size')}`")
+        lines.append(f"- occupancy_precision_mode: `{simulation_bridge_summary.get('occupancy_precision_mode')}`")
+        lines.append(f"- planner_iteration_cap: `{simulation_bridge_summary.get('planner_iteration_cap')}`")
+        lines.append(
+            f"- obstacle_aware_planning_active: `{simulation_bridge_summary.get('obstacle_aware_planning_active')}`"
+        )
+        lines.append(
+            f"- execution_uncertainty_active: `{simulation_bridge_summary.get('execution_uncertainty_active')}`"
+        )
+        lines.append(f"- full_simulation_ready: `{simulation_bridge_summary.get('full_simulation_ready')}`")
+        lines.append(
+            f"- candidate_runtime_per_task_s_top10_mean: `{simulation_bridge_summary.get('candidate_runtime_per_task_s_top10_mean')}`"
+        )
+        lines.append(
+            f"- candidate_runtime_per_scene_s_top10_mean: `{simulation_bridge_summary.get('candidate_runtime_per_scene_s_top10_mean')}`"
+        )
+        lines.append(
+            f"- native_mode_fraction_top10: `{simulation_bridge_summary.get('native_mode_fraction_top10')}`"
+        )
+        lines.append(f"- benchmark_runtime_s: `{simulation_bridge_summary.get('benchmark_runtime_s')}`")
+        for reason in simulation_bridge_summary.get("not_full_simulation_reasons", []):
+            lines.append(f"- not_full_simulation_reason: `{reason}`")
+        lines.append("")
+    if deployment_realism_summary:
+        lines.append("## Deployment Realism")
+        lines.append("")
+        lines.append(
+            f"- winner_dominant_capex_driver: `{deployment_realism_summary.get('winner_dominant_capex_driver')}`"
+        )
+        lines.append(
+            f"- winner_dominant_complexity_driver: `{deployment_realism_summary.get('winner_dominant_complexity_driver')}`"
+        )
+        lines.append(
+            f"- winner_controls_capex_cost: `{deployment_realism_summary.get('winner_controls_capex_cost')}`"
+        )
+        lines.append(
+            f"- winner_sensing_capex_cost: `{deployment_realism_summary.get('winner_sensing_capex_cost')}`"
+        )
+        lines.append(
+            f"- winner_commissioning_capex_cost: `{deployment_realism_summary.get('winner_commissioning_capex_cost')}`"
+        )
+        lines.append(
+            f"- winner_controls_architecture_burden: `{deployment_realism_summary.get('winner_controls_architecture_burden')}`"
+        )
+        lines.append(
+            f"- winner_sensing_instrumentation_burden: `{deployment_realism_summary.get('winner_sensing_instrumentation_burden')}`"
+        )
+        lines.append(
+            f"- winner_commissioning_burden: `{deployment_realism_summary.get('winner_commissioning_burden')}`"
+        )
+        lines.append(
+            f"- winner_maintenance_burden: `{deployment_realism_summary.get('winner_maintenance_burden')}`"
+        )
+        lines.append(
+            f"- winner_integration_burden: `{deployment_realism_summary.get('winner_integration_burden')}`"
+        )
+        lines.append(
+            f"- top10_maintenance_burden_mean: `{deployment_realism_summary.get('top10_maintenance_burden_mean')}`"
+        )
+        lines.append(
+            f"- top10_integration_burden_mean: `{deployment_realism_summary.get('top10_integration_burden_mean')}`"
+        )
         lines.append("")
     if production_benchmark_summary:
         lines.append("## Production Hardening")

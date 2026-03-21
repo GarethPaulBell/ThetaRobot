@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 import math
 import random
@@ -53,11 +53,25 @@ class CoordinationResult:
     motion_packaging_violation_risk_mean: float
     motion_selected_archetype: str
     motion_manifold_stiffness_mean: float
+    scene_conditioned_conflicts: int
+    scene_detour_reservations: int
     coordination_warp_events_count: int
+    execution_perturbed_task_fraction: float
+    execution_recovery_delay_s: float
+    execution_state_error_mean_m: float
+    execution_latency_mean_s: float
+    execution_recovery_event_fraction: float
+    execution_replan_event_fraction: float
+    execution_failure_event_fraction: float
+    execution_recovery_events: int
+    execution_replan_events: int
+    execution_failure_events: int
     evaluated_task_count: int
+    evaluated_scene_count: int
     occupancy_query_count: int
     conflict_resolution_count: int
     occupancy_conflict_trace: tuple[dict[str, Any], ...]
+    execution_trace: tuple[dict[str, Any], ...]
 
 
 def run_coordination_sim(
@@ -332,11 +346,25 @@ def run_coordination_sim(
         motion_packaging_violation_risk_mean=round(motion_packaging_risk_total / max(1, arrivals), 6),
         motion_selected_archetype=selected_archetype,
         motion_manifold_stiffness_mean=round(motion_stiffness_total / max(1, arrivals), 6),
+        scene_conditioned_conflicts=0,
+        scene_detour_reservations=0,
         coordination_warp_events_count=int(warp_events_count),
+        execution_perturbed_task_fraction=0.0,
+        execution_recovery_delay_s=0.0,
+        execution_state_error_mean_m=0.0,
+        execution_latency_mean_s=0.0,
+        execution_recovery_event_fraction=0.0,
+        execution_replan_event_fraction=0.0,
+        execution_failure_event_fraction=0.0,
+        execution_recovery_events=0,
+        execution_replan_events=0,
+        execution_failure_events=0,
         evaluated_task_count=int(arrivals),
+        evaluated_scene_count=1,
         occupancy_query_count=int(occupancy_index.query_count),
         conflict_resolution_count=int(conflict_resolution_count),
         occupancy_conflict_trace=tuple(),
+        execution_trace=tuple(),
     )
 
 
@@ -416,8 +444,19 @@ def _run_native_coordination_sim(
     motion_packaging_risk_total = 0.0
     motion_stiffness_total = 0.0
     motion_archetype_counts: dict[str, int] = {}
+    scene_conditioned_conflicts = 0
+    scene_detour_reservations = 0
     warp_events_count = 0
     conflict_trace: list[dict[str, Any]] = []
+    execution_trace: list[dict[str, Any]] = []
+    execution_perturbed_tasks = 0
+    execution_recovery_delay_total = 0.0
+    execution_state_error_total = 0.0
+    execution_latency_total = 0.0
+    execution_recovery_events = 0
+    execution_replan_events = 0
+    execution_failure_events = 0
+    evaluated_scene_ids = {str(getattr(task, "scene_id", "scene_base")) for task in task_bank}
     place_state = _init_place_state(task_model)
 
     for task_idx, arrival_time in enumerate(arrival_times):
@@ -430,8 +469,11 @@ def _run_native_coordination_sim(
         if selected_plan is None or not selected_plan.feasible:
             skipped_tasks += 1
             continue
+        if bool(getattr(selected_plan, "scene_detour_required", False)):
+            scene_detour_reservations += 1
 
         worker_idx = min(range(len(workers)), key=lambda idx: float(workers[idx]["available_at"]))
+        worker_id = str(workers[worker_idx]["worker_id"])
         queued_start = max(arrival_time, float(workers[worker_idx]["available_at"]))
         queue_delay = max(0.0, queued_start - arrival_time)
         if queue_delay > 0.0:
@@ -440,7 +482,7 @@ def _run_native_coordination_sim(
 
         start_time = queued_start
         reservation_plan = _native_reservation_plan(
-            worker_id=str(workers[worker_idx]["worker_id"]),
+            worker_id=worker_id,
             task=task_instance,
             plan=selected_plan,
             start_time=start_time,
@@ -453,6 +495,10 @@ def _run_native_coordination_sim(
             occupancy_index=occupancy_index,
         )
         if conflicts:
+            scene_conditioned_flags = [
+                _is_scene_conditioned_conflict(task_instance, selected_plan, conflict)
+                for conflict in conflicts
+            ]
             blocking_events += 1
             conflict_resolution_count += len(conflicts)
             delay_to_release = max(float(conflict["delay_to_release"]) for conflict in conflicts)
@@ -468,10 +514,13 @@ def _run_native_coordination_sim(
             place_zone_conflicts += sum(1 for conflict in conflicts if float(conflict["place_zone_delay"]) > 0.0)
             blocked_release_events += sum(int(conflict["blocked_release"]) for conflict in conflicts)
             interference_events += len(conflicts)
+            scene_conditioned_conflicts += sum(1 for flag in scene_conditioned_flags if flag)
             warp_events_count += sum(int(conflict.get("warp_only_resolved", 0)) for conflict in conflicts)
             conflict_trace.append(
                 {
                     "task_id": task_instance.task_id,
+                    "scene_id": str(getattr(task_instance, "scene_id", "scene_base")),
+                    "scene_detour_required": bool(getattr(selected_plan, "scene_detour_required", False)),
                     "worker_id": str(workers[worker_idx]["worker_id"]),
                     "arrival_time_s": round(float(arrival_time), 6),
                     "proposed_start_time_s": round(float(queued_start), 6),
@@ -480,6 +529,9 @@ def _run_native_coordination_sim(
                     "conflicts": tuple(
                         {
                             "other_reservation_id": str(conflict["other_plan"].get("reservation_id", "")),
+                            "other_scene_id": str(conflict["other_plan"].get("scene_id", "scene_base")),
+                            "other_scene_detour_required": bool(conflict["other_plan"].get("scene_detour_required", False)),
+                            "scene_conditioned": bool(scene_conditioned_flags[idx]),
                             "delay_to_release_s": round(float(conflict["delay_to_release"]), 6),
                             "shared_zone_delay_s": round(float(conflict["shared_zone_delay"]), 6),
                             "corridor_delay_s": round(float(conflict["corridor_delay"]), 6),
@@ -490,29 +542,60 @@ def _run_native_coordination_sim(
                             "path_distance_m": round(float(conflict.get("path_distance", 0.0)), 6),
                             "blocked_release": bool(conflict.get("blocked_release", False)),
                         }
-                        for conflict in conflicts
+                        for idx, conflict in enumerate(conflicts)
                     ),
                 }
             )
             reservation_plan = _native_reservation_plan(
-                worker_id=str(workers[worker_idx]["worker_id"]),
+                worker_id=worker_id,
                 task=task_instance,
                 plan=selected_plan,
                 start_time=start_time,
                 task_model=task_model,
             )
 
-        wait_time = max(0.0, start_time - arrival_time)
-        retry_count, retry_delay, skipped = _failure_adjustment(
-            task=task_mapping,
+        execution_result = _simulate_native_execution(
+            runtime=runtime,
+            task=task_instance,
+            nominal_plan=selected_plan,
+            worker_id=worker_id,
+            start_time=start_time,
             task_model=task_model,
-            base_service_time=selected_plan.total_time_s,
             rng=rng,
         )
+        start_time = float(execution_result["start_time_s"])
+        executed_plan = execution_result["plan"]
+        reservation_plan = _native_reservation_plan(
+            worker_id=worker_id,
+            task=task_instance,
+            plan=executed_plan,
+            start_time=start_time,
+            task_model=task_model,
+        )
+        execution_conflicts = _detect_reservation_conflicts(
+            reservation_plan,
+            occupancy_index.active_plans(),
+            task_model,
+            occupancy_index=occupancy_index,
+        )
+        if execution_conflicts:
+            occupancy_delay = max(float(conflict["delay_to_release"]) for conflict in execution_conflicts)
+            start_time += occupancy_delay
+            execution_result["occupancy_recovery_delay_s"] = round(occupancy_delay, 6)
+            reservation_plan = _native_reservation_plan(
+                worker_id=worker_id,
+                task=task_instance,
+                plan=executed_plan,
+                start_time=start_time,
+                task_model=task_model,
+            )
+        wait_time = max(0.0, start_time - arrival_time)
+        retry_count = int(execution_result["retry_count"])
+        retry_delay = float(execution_result["retry_delay_s"])
+        skipped = bool(execution_result["skipped"])
         retry_events += retry_count
         total_retry_delay += retry_delay
-
-        actual_service_time = selected_plan.total_time_s + retry_delay
+        actual_service_time = float(execution_result["actual_service_time_s"])
         congestion_delay = 0.0
         if not skipped:
             congestion_delay = _place_congestion_delay(
@@ -526,7 +609,8 @@ def _run_native_coordination_sim(
             actual_service_time += congestion_delay
             total_place_congestion_delay += congestion_delay
 
-        end_time = start_time + actual_service_time
+        reservation_plan = _rescale_reservation_plan_timing(reservation_plan, start_time, actual_service_time)
+        end_time = float(reservation_plan["release_time"])
         if skipped:
             skipped_tasks += 1
         total_wait += wait_time
@@ -534,8 +618,6 @@ def _run_native_coordination_sim(
         if end_time <= horizon and not skipped:
             completed += 1
 
-        reservation_plan["place_end"] = end_time
-        reservation_plan["release_time"] = end_time
         workers[worker_idx]["available_at"] = end_time
         workers[worker_idx]["reservation"] = reservation_plan
         occupancy_index.insert(reservation_plan)
@@ -547,12 +629,34 @@ def _run_native_coordination_sim(
         total_corridor_occupied_time += (
             float(reservation_plan["transfer_end"]) - float(reservation_plan["transfer_start"])
         ) * float(reservation_plan.get("shared_volume_exposure", 1.0))
-        motion_archetype_counts[selected_plan.archetype] = motion_archetype_counts.get(selected_plan.archetype, 0) + 1
-        motion_shared_volume_total += float(selected_plan.shared_volume_exposure)
-        motion_local_zone_total += float(selected_plan.local_zone_exposure)
-        motion_blocked_release_risk_total += float(selected_plan.blocked_release_risk)
-        motion_packaging_risk_total += float(selected_plan.packaging_violation_risk)
+        motion_archetype_counts[executed_plan.archetype] = motion_archetype_counts.get(executed_plan.archetype, 0) + 1
+        motion_shared_volume_total += float(executed_plan.shared_volume_exposure)
+        motion_local_zone_total += float(executed_plan.local_zone_exposure)
+        motion_blocked_release_risk_total += float(executed_plan.blocked_release_risk)
+        motion_packaging_risk_total += float(executed_plan.packaging_violation_risk)
         motion_stiffness_total += float(reservation_plan.get("manifold_stiffness", 0.0))
+        execution_perturbed_tasks += int(execution_result["perturbed"])
+        execution_recovery_delay_total += float(execution_result["recovery_delay_s"]) + float(
+            execution_result.get("occupancy_recovery_delay_s", 0.0)
+        )
+        execution_state_error_total += float(execution_result["state_error_norm_m"])
+        execution_latency_total += float(execution_result["latency_s"])
+        execution_recovery_events += int(execution_result["recovery_event"])
+        execution_replan_events += int(execution_result["replan_event"])
+        execution_failure_events += int(execution_result["failure_event"])
+        execution_trace.append(
+            {
+                "task_id": task_instance.task_id,
+                "scene_id": str(getattr(task_instance, "scene_id", "scene_base")),
+                "worker_id": worker_id,
+                "arrival_time_s": round(float(arrival_time), 6),
+                "nominal_start_time_s": round(float(queued_start), 6),
+                "resolved_start_time_s": round(float(start_time), 6),
+                "nominal_plan": _serialize_native_execution_plan(selected_plan),
+                "executed_plan": _serialize_native_execution_plan(executed_plan),
+                "execution": _serialize_execution_result(execution_result),
+            }
+        )
 
     throughput = completed / horizon
     utilisation = min(1.0, total_busy_time / max(1e-9, len(workers) * horizon))
@@ -619,11 +723,25 @@ def _run_native_coordination_sim(
         motion_packaging_violation_risk_mean=round(motion_packaging_risk_total / max(1, arrivals), 6),
         motion_selected_archetype=selected_archetype,
         motion_manifold_stiffness_mean=round(motion_stiffness_total / max(1, arrivals), 6),
+        scene_conditioned_conflicts=int(scene_conditioned_conflicts),
+        scene_detour_reservations=int(scene_detour_reservations),
         coordination_warp_events_count=int(warp_events_count),
+        execution_perturbed_task_fraction=round(execution_perturbed_tasks / max(1, arrivals), 6),
+        execution_recovery_delay_s=round(execution_recovery_delay_total / max(1, arrivals), 6),
+        execution_state_error_mean_m=round(execution_state_error_total / max(1, arrivals), 6),
+        execution_latency_mean_s=round(execution_latency_total / max(1, arrivals), 6),
+        execution_recovery_event_fraction=round(execution_recovery_events / max(1, arrivals), 6),
+        execution_replan_event_fraction=round(execution_replan_events / max(1, arrivals), 6),
+        execution_failure_event_fraction=round(execution_failure_events / max(1, arrivals), 6),
+        execution_recovery_events=int(execution_recovery_events),
+        execution_replan_events=int(execution_replan_events),
+        execution_failure_events=int(execution_failure_events),
         evaluated_task_count=int(arrivals),
+        evaluated_scene_count=max(1, len(evaluated_scene_ids)),
         occupancy_query_count=int(occupancy_index.query_count),
         conflict_resolution_count=int(conflict_resolution_count),
         occupancy_conflict_trace=tuple(conflict_trace),
+        execution_trace=tuple(execution_trace),
     )
 
 
@@ -1034,6 +1152,7 @@ def _native_reservation_plan(
     )
     return {
         "reservation_id": f"{worker_id}:{task.task_id}:{start_time:.6f}",
+        "scene_id": str(getattr(task, "scene_id", "scene_base")),
         "pick_start": start_time,
         "pick_end": pick_end,
         "transfer_start": pick_end,
@@ -1053,6 +1172,10 @@ def _native_reservation_plan(
         "blocked_release_risk": float(plan.blocked_release_risk),
         "packaging_violation_risk": float(plan.packaging_violation_risk),
         "clearance_margin": float(plan.clearance_margin),
+        "scene_obstacle_count": int(getattr(plan, "scene_obstacle_count", 0)),
+        "scene_direct_path_blocked": bool(getattr(plan, "scene_direct_path_blocked", False)),
+        "scene_detour_required": bool(getattr(plan, "scene_detour_required", False)),
+        "scene_obstacle_pressure": float(getattr(plan, "scene_obstacle_pressure", 0.0)),
         "zone_exposure_map": {
             "source_local": round(pick_duration / total_time, 6),
             "destination_local": round(place_duration / total_time, 6),
@@ -1076,6 +1199,249 @@ def _native_reservation_plan(
     }
 
 
+def _is_scene_conditioned_conflict(task: Any, plan: NativeTrajectoryPlan, conflict: dict[str, Any]) -> bool:
+    current_scene = str(getattr(task, "scene_id", "scene_base"))
+    other_scene = str(conflict.get("other_plan", {}).get("scene_id", "scene_base"))
+    if current_scene != "scene_base" or other_scene != "scene_base":
+        return True
+    if bool(getattr(plan, "scene_detour_required", False)):
+        return True
+    return bool(conflict.get("other_plan", {}).get("scene_detour_required", False))
+
+
+def _execution_uncertainty_config(task_model: dict[str, Any]) -> dict[str, Any]:
+    config = task_model.get("execution_uncertainty", {})
+    if not isinstance(config, dict):
+        config = {}
+    return {
+        "enabled": bool(config.get("enabled", False)),
+        "arrival_perturbation_s": _range_tuple(config.get("arrival_perturbation_s", (0.0, 0.0))),
+        "latency_spread_s": _range_tuple(config.get("latency_spread_s", (0.0, 0.0))),
+        "response_time_scale": _range_tuple(config.get("response_time_scale", (1.0, 1.0))),
+        "state_estimation_error_m": _vector_tuple(config.get("state_estimation_error_m", (0.0, 0.0, 0.0))),
+        "grasp_execution_error_m": _vector_tuple(config.get("grasp_execution_error_m", (0.0, 0.0, 0.0))),
+        "place_execution_error_m": _vector_tuple(config.get("place_execution_error_m", (0.0, 0.0, 0.0))),
+        "recovery_state_error_trigger_m": float(config.get("recovery_state_error_trigger_m", 0.025)),
+        "recovery_clearance_margin_trigger_m": float(config.get("recovery_clearance_margin_trigger_m", 0.05)),
+        "recovery_delay_s": _range_tuple(config.get("recovery_delay_s", (0.0, 0.0))),
+        "replan_delay_s": _range_tuple(config.get("replan_delay_s", (0.0, 0.0))),
+        "replan_on_scene_blocking": bool(config.get("replan_on_scene_blocking", True)),
+        "max_recovery_attempts": max(0, int(config.get("max_recovery_attempts", 0))),
+    }
+
+
+def _simulate_native_execution(
+    *,
+    runtime: Any,
+    task: Any,
+    nominal_plan: NativeTrajectoryPlan,
+    worker_id: str,
+    start_time: float,
+    task_model: dict[str, Any],
+    rng: random.Random,
+) -> dict[str, Any]:
+    config = _execution_uncertainty_config(task_model)
+    base_task = task_instance_to_mapping(task)
+    if not config["enabled"]:
+        return {
+            "perturbed": False,
+            "start_time_s": round(float(start_time), 6),
+            "actual_service_time_s": round(float(nominal_plan.total_time_s), 6),
+            "latency_s": 0.0,
+            "arrival_delay_s": 0.0,
+            "retry_count": 0,
+            "retry_delay_s": 0.0,
+            "recovery_delay_s": 0.0,
+            "recovery_event": False,
+            "replan_event": False,
+            "failure_event": False,
+            "skipped": False,
+            "state_error_norm_m": 0.0,
+            "grasp_error_norm_m": 0.0,
+            "place_error_norm_m": 0.0,
+            "plan": nominal_plan,
+            "nominal_plan": nominal_plan,
+            "recovery_action": "none",
+            "recovery_attempt_count": 0,
+            "occupancy_recovery_delay_s": 0.0,
+        }
+
+    arrival_delay = max(0.0, _sample_range(rng, config["arrival_perturbation_s"]))
+    latency_s = max(0.0, _sample_range(rng, config["latency_spread_s"]))
+    response_scale = max(0.6, _sample_range(rng, config["response_time_scale"]))
+    state_error = _sample_vector(rng, config["state_estimation_error_m"])
+    grasp_error = _sample_vector(rng, config["grasp_execution_error_m"])
+    place_error = _sample_vector(rng, config["place_execution_error_m"])
+    state_error_norm = _distance3((0.0, 0.0, 0.0), state_error)
+    grasp_error_norm = _distance3((0.0, 0.0, 0.0), grasp_error)
+    place_error_norm = _distance3((0.0, 0.0, 0.0), place_error)
+    actual_start = float(start_time) + arrival_delay + latency_s
+
+    retry_count = 0
+    retry_delay_s = 0.0
+    recovery_delay_s = 0.0
+    recovery_event = False
+    replan_event = False
+    failure_event = False
+    skipped = False
+    recovery_action = "none"
+    recovery_attempt_count = 0
+    executed_plan = nominal_plan
+
+    base_failure_probability = max(
+        0.0,
+        min(0.95, float(task_model.get("failure_handling", {}).get("grasp_failure_probability", 0.0))),
+    )
+    failure_pressure = min(
+        1.5,
+        0.45 * (state_error_norm / max(1e-6, config["recovery_state_error_trigger_m"]))
+        + 0.4 * (grasp_error_norm / max(1e-6, config["recovery_state_error_trigger_m"]))
+        + 0.25 * (place_error_norm / max(1e-6, config["recovery_state_error_trigger_m"]))
+        + 0.18 * float(getattr(nominal_plan, "scene_obstacle_pressure", 0.0))
+        + 0.3
+        * max(
+            0.0,
+            config["recovery_clearance_margin_trigger_m"] - float(getattr(nominal_plan, "clearance_margin", 0.0)),
+        )
+        / max(1e-6, config["recovery_clearance_margin_trigger_m"]),
+    )
+    requires_recovery = (
+        failure_pressure >= 1.0
+        or rng.random() < min(0.95, base_failure_probability + 0.2 * failure_pressure)
+    )
+    if requires_recovery:
+        recovery_event = True
+        recovery_attempt_count = 1
+        severe_clearance = float(getattr(nominal_plan, "clearance_margin", 0.0)) < float(
+            config["recovery_clearance_margin_trigger_m"]
+        )
+        if bool(config["replan_on_scene_blocking"]) and (
+            severe_clearance or bool(getattr(nominal_plan, "scene_direct_path_blocked", False))
+        ):
+            recovery_action = "local_replan"
+            replan_event = True
+            recovery_delay_s += max(0.0, _sample_range(rng, config["replan_delay_s"]))
+            replanned_task = replace(
+                task,
+                task_id=f"{task.task_id}::recovery",
+                pick_point=_clamp_point(_add3(task.pick_point, _add3(state_error, grasp_error)), runtime.workspace),
+                place_point=_clamp_point(_add3(task.place_point, _add3(state_error, place_error)), runtime.workspace),
+            )
+            replanned_bundle = plan_machine_task_trajectory(runtime, replanned_task, task_model)
+            if replanned_bundle.selected is not None and replanned_bundle.selected.feasible:
+                executed_plan = replanned_bundle.selected
+                if failure_pressure >= 1.25 and float(executed_plan.clearance_margin) < float(
+                    config["recovery_clearance_margin_trigger_m"]
+                ):
+                    failure_event = True
+                    skipped = True
+            else:
+                failure_event = True
+                skipped = True
+        else:
+            recovery_action = "settle_and_retry"
+            recovery_delay_s += max(0.0, _sample_range(rng, config["recovery_delay_s"]))
+            retry_count, retry_delay_s, skipped = _failure_adjustment(
+                task=base_task,
+                task_model=task_model,
+                base_service_time=float(nominal_plan.total_time_s),
+                rng=rng,
+            )
+            failure_event = bool(skipped)
+
+        if failure_event and recovery_attempt_count < int(config["max_recovery_attempts"]):
+            recovery_attempt_count += 1
+            recovery_delay_s += max(0.0, _sample_range(rng, config["recovery_delay_s"]))
+            failure_event = False
+            skipped = False
+
+    actual_service_time = max(
+        0.05,
+        float(executed_plan.total_time_s) * response_scale + retry_delay_s + recovery_delay_s,
+    )
+    if failure_event and retry_count <= 0:
+        retry_count = 1
+    return {
+        "perturbed": bool(
+            arrival_delay > 0.0
+            or latency_s > 0.0
+            or state_error_norm > 0.0
+            or grasp_error_norm > 0.0
+            or place_error_norm > 0.0
+            or recovery_event
+        ),
+        "start_time_s": round(actual_start, 6),
+        "actual_service_time_s": round(actual_service_time, 6),
+        "latency_s": round(latency_s, 6),
+        "arrival_delay_s": round(arrival_delay, 6),
+        "retry_count": int(retry_count),
+        "retry_delay_s": round(retry_delay_s, 6),
+        "recovery_delay_s": round(recovery_delay_s, 6),
+        "recovery_event": bool(recovery_event),
+        "replan_event": bool(replan_event),
+        "failure_event": bool(failure_event),
+        "skipped": bool(skipped),
+        "state_error_norm_m": round(state_error_norm, 6),
+        "grasp_error_norm_m": round(grasp_error_norm, 6),
+        "place_error_norm_m": round(place_error_norm, 6),
+        "state_error_vector_m": [round(float(value), 6) for value in state_error],
+        "grasp_error_vector_m": [round(float(value), 6) for value in grasp_error],
+        "place_error_vector_m": [round(float(value), 6) for value in place_error],
+        "response_scale": round(response_scale, 6),
+        "plan": executed_plan,
+        "nominal_plan": nominal_plan,
+        "recovery_action": recovery_action,
+        "recovery_attempt_count": int(recovery_attempt_count),
+        "occupancy_recovery_delay_s": 0.0,
+        "worker_id": worker_id,
+    }
+
+
+def _serialize_native_execution_plan(plan: NativeTrajectoryPlan) -> dict[str, Any]:
+    return {
+        "task_id": str(plan.task_id),
+        "archetype": str(plan.archetype),
+        "planner_mode": str(plan.planner_mode),
+        "total_time_s": round(float(plan.total_time_s), 6),
+        "clearance_margin": round(float(plan.clearance_margin), 6),
+        "scene_detour_required": bool(getattr(plan, "scene_detour_required", False)),
+        "scene_direct_path_blocked": bool(getattr(plan, "scene_direct_path_blocked", False)),
+        "scene_obstacle_pressure": round(float(getattr(plan, "scene_obstacle_pressure", 0.0)), 6),
+        "constraining_geometry_id": str(getattr(plan, "constraining_geometry_id", "")),
+        "constraining_geometry_type": str(getattr(plan, "constraining_geometry_type", "")),
+        "refinement_tier": str(getattr(plan, "refinement_tier", "topology_only")),
+        "refinement_iteration": int(getattr(plan, "refinement_iteration", 0)),
+        "segment_count": len(getattr(plan, "segments", ()) or ()),
+    }
+
+
+def _serialize_execution_result(result: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "perturbed": bool(result["perturbed"]),
+        "start_time_s": round(float(result["start_time_s"]), 6),
+        "actual_service_time_s": round(float(result["actual_service_time_s"]), 6),
+        "latency_s": round(float(result["latency_s"]), 6),
+        "arrival_delay_s": round(float(result["arrival_delay_s"]), 6),
+        "retry_count": int(result["retry_count"]),
+        "retry_delay_s": round(float(result["retry_delay_s"]), 6),
+        "recovery_delay_s": round(float(result["recovery_delay_s"]), 6),
+        "occupancy_recovery_delay_s": round(float(result.get("occupancy_recovery_delay_s", 0.0)), 6),
+        "recovery_event": bool(result["recovery_event"]),
+        "replan_event": bool(result["replan_event"]),
+        "failure_event": bool(result["failure_event"]),
+        "skipped": bool(result["skipped"]),
+        "state_error_norm_m": round(float(result["state_error_norm_m"]), 6),
+        "grasp_error_norm_m": round(float(result["grasp_error_norm_m"]), 6),
+        "place_error_norm_m": round(float(result["place_error_norm_m"]), 6),
+        "state_error_vector_m": list(result.get("state_error_vector_m", [])),
+        "grasp_error_vector_m": list(result.get("grasp_error_vector_m", [])),
+        "place_error_vector_m": list(result.get("place_error_vector_m", [])),
+        "response_scale": round(float(result.get("response_scale", 1.0)), 6),
+        "recovery_action": str(result.get("recovery_action", "none")),
+        "recovery_attempt_count": int(result.get("recovery_attempt_count", 0)),
+    }
+
+
 def _native_plan_polyline(
     plan: NativeTrajectoryPlan,
     pick_point: tuple[float, float, float],
@@ -1090,6 +1456,31 @@ def _native_plan_polyline(
     if points[-1] != place_point:
         points.append(place_point)
     return tuple(points)
+
+
+def _rescale_reservation_plan_timing(
+    plan: dict[str, Any],
+    start_time: float,
+    total_service_time: float,
+) -> dict[str, Any]:
+    updated = dict(plan)
+    pick_duration = max(0.0, float(plan["pick_end"]) - float(plan["pick_start"]))
+    transfer_duration = max(0.0, float(plan["transfer_end"]) - float(plan["transfer_start"]))
+    place_duration = max(0.0, float(plan["place_end"]) - float(plan["place_start"]))
+    total_nominal = max(1e-9, pick_duration + transfer_duration + place_duration)
+    scale = max(0.05, float(total_service_time)) / total_nominal
+    pick_duration *= scale
+    transfer_duration *= scale
+    place_duration *= scale
+    updated["pick_start"] = float(start_time)
+    updated["pick_end"] = float(start_time) + pick_duration
+    updated["transfer_start"] = updated["pick_end"]
+    updated["transfer_end"] = updated["transfer_start"] + transfer_duration
+    updated["place_start"] = updated["transfer_end"]
+    updated["place_end"] = updated["place_start"] + place_duration
+    updated["release_time"] = updated["place_end"]
+    updated["transfer_duration"] = transfer_duration
+    return updated
 
 
 def _reservation_plan_direct_fast(
@@ -1979,6 +2370,25 @@ def _distance3(a: tuple[float, float, float], b: tuple[float, float, float]) -> 
     return (dx * dx + dy * dy + dz * dz) ** 0.5
 
 
+def _add3(a: tuple[float, float, float], b: tuple[float, float, float]) -> tuple[float, float, float]:
+    return (float(a[0]) + float(b[0]), float(a[1]) + float(b[1]), float(a[2]) + float(b[2]))
+
+
+def _clamp_point(point: tuple[float, float, float], workspace: Any) -> tuple[float, float, float]:
+    return (
+        min(max(float(point[0]), float(workspace.bounds_min[0])), float(workspace.bounds_max[0])),
+        min(max(float(point[1]), float(workspace.bounds_min[1])), float(workspace.bounds_max[1])),
+        min(max(float(point[2]), float(workspace.bounds_min[2])), float(workspace.bounds_max[2])),
+    )
+
+
+def _sample_vector(
+    rng: random.Random,
+    bounds: tuple[float, float, float],
+) -> tuple[float, float, float]:
+    return tuple(rng.uniform(-abs(float(value)), abs(float(value))) for value in bounds)
+
+
 def _segment_distance_3d(
     a0: tuple[float, float, float],
     a1: tuple[float, float, float],
@@ -2139,6 +2549,20 @@ def _sample_range(
     if isinstance(value, (int, float)):
         return float(value)
     return 0.0
+
+
+def _range_tuple(value: Any) -> tuple[float, float]:
+    if isinstance(value, (list, tuple)) and len(value) >= 2:
+        return (float(value[0]), float(value[1]))
+    scalar = float(value)
+    return (scalar, scalar)
+
+
+def _vector_tuple(value: Any) -> tuple[float, float, float]:
+    if isinstance(value, (list, tuple)) and len(value) >= 3:
+        return (float(value[0]), float(value[1]), float(value[2]))
+    scalar = float(value)
+    return (scalar, scalar, scalar)
 
 
 def _range_mean(value: tuple[float, float] | tuple[int, int] | list[float] | list[int] | Any) -> float:

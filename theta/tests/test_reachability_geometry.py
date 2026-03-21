@@ -53,6 +53,21 @@ class ReachabilityGeometryTests(unittest.TestCase):
         self.assertEqual(result.model_kind, "task_native")
         self.assertEqual(result.evaluation_stage, "task_native_pass")
 
+    def test_baseline_gantry_multi_head_is_not_rejected_on_legacy_footprint_gate(self) -> None:
+        from benchmark.architecture_types import instantiate_machine_candidates, load_machine_genotypes
+        from theta_core.reachability import precheck_reachability
+
+        task_model = yaml.safe_load((REPO_ROOT / "benchmark" / "task_model.yaml").read_text(encoding="utf-8"))
+        task_model["architecture_genotypes"]["enabled_ids"] = ["baseline_gantry_multi_head"]
+        families_cfg = yaml.safe_load((REPO_ROOT / "benchmark" / "families.yaml").read_text(encoding="utf-8"))
+        records = load_machine_genotypes(REPO_ROOT, task_model, families_cfg)
+        candidate = instantiate_machine_candidates(records, families_cfg, seed=11, benchmark_version="test")[0]
+
+        result = precheck_reachability(candidate, task_model)
+
+        self.assertNotEqual(result.reason, "footprint_exceeds_limit")
+        self.assertEqual(result.model_kind, "task_native")
+
     def test_proxy_backed_candidate_still_uses_legacy_fallback(self) -> None:
         from theta_core.reachability import precheck_reachability
 

@@ -97,7 +97,28 @@ native_motion_planner:
   speed_scales: [0.7, 0.85, 1.0]
   horizon_s: 6.0
   iteration_cap: 16
+  refinement_offset_scales: [1.25, 1.55]
+  refinement_lift_step_m: 0.06
   brake_yield_pause_s: 0.18
+
+# Phase 12.3 adds benchmark-scale execution perturbation and recovery to the
+# authoritative native path. This is not full middleware-level control, but it
+# does make execution timing depend on disturbed state rather than only nominal
+# plan duration.
+execution_uncertainty:
+  enabled: true
+  arrival_perturbation_s: [0.0, 0.04]
+  latency_spread_s: [0.01, 0.05]
+  response_time_scale: [0.97, 1.12]
+  state_estimation_error_m: [0.01, 0.012, 0.006]
+  grasp_execution_error_m: [0.012, 0.014, 0.008]
+  place_execution_error_m: [0.01, 0.012, 0.008]
+  recovery_state_error_trigger_m: 0.025
+  recovery_clearance_margin_trigger_m: 0.05
+  recovery_delay_s: [0.08, 0.2]
+  replan_delay_s: [0.12, 0.28]
+  replan_on_scene_blocking: true
+  max_recovery_attempts: 1
 
 # Stage 10 makes the native benchmark legible as an engineering artifact:
 # budget status, replay exports, and conflict traces are all explicit outputs.
@@ -110,6 +131,32 @@ production_benchmark:
   export_trajectory_debug: true
   export_occupancy_conflict_trace: true
   export_failure_case_replay: true
+
+# Phase 11 adds deterministic scene variants and obstacle-aware benchmark tasks.
+scene_realism:
+  enabled: true
+  scene_variant_count: 4
+  benchmark_scene_presets: [scene_base, cluttered_lane, asymmetric_lane, stress]
+  max_tasks_per_scene: 4
+  synthetic_obstacle_radius_scale: 0.08
+  synthetic_obstacle_lateral_offset_scale: 0.18
+  obstacle_clearance_margin_m: 0.03
+  obstacle_height_fraction: 0.32
+  source_state_offsets_m: [[0.0, 0.0, 0.0], [0.0, 0.06, 0.0], [0.0, -0.04, 0.0]]
+  destination_state_offsets_m: [[0.0, 0.0, 0.0], [0.0, -0.06, 0.0], [0.0, 0.04, 0.0]]
+
+# Phase 11.4 makes the active run mode explicit: Theta can now say whether a
+# run is benchmark-native, a scene-realistic bridge, or a future full
+# simulation. This keeps reports and audits honest about current fidelity.
+simulation_bridge:
+  mode_label: scene_realistic_bridge
+  scene_fidelity_level: deterministic_multi_scene_lane
+  occupancy_precision_mode: indexed_polyline_windows
+  obstacle_aware_planning_active: true
+  full_simulation_ready: false
+  not_full_simulation_reasons:
+    - no arbitrary scene-mesh collision geometry
+    - no globally optimal replanning-grade trajectory optimization
 
 reachable_volume_motion:
   enabled_archetypes:

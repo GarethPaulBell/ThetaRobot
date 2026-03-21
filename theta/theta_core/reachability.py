@@ -9,6 +9,12 @@ from .candidate_geometry import (
     packaging_reason,
     workspace_envelope_assessment,
 )
+from .scene_graph import (
+    build_simulation_constraints,
+    machine_fits_workspace,
+    point_clear_of_scene,
+    polyline_scene_clearance_margin,
+)
 from .runtime_types import ActuatorRuntime, MachineRuntime, TaskInstance, WorkspaceState
 from .task_sampler import native_feasibility_settings, sample_feasibility_tasks
 
@@ -267,6 +273,7 @@ def _native_task_precheck(candidate: dict[str, Any], task_model: dict[str, Any])
         machine=runtime,
         tasks=tasks,
         settings=settings,
+        task_model=task_model,
     )
     return _native_task_result(
         aggregate=aggregate,
@@ -286,6 +293,7 @@ def _evaluate_native_task_feasibility(
     machine: MachineRuntime,
     tasks: tuple[TaskInstance, ...],
     settings: dict[str, float | int],
+    task_model: dict[str, Any],
 ) -> NativeTaskAggregate:
     """Aggregate cheap task-conditioned feasibility over a deterministic task set.
 
@@ -300,15 +308,26 @@ def _evaluate_native_task_feasibility(
     task_hits = 0
 
     for task in tasks:
+        constraints = build_simulation_constraints(machine, task, task_model)
         pick_actuators = {
             actuator.actuator_id
             for actuator in machine.actuators
             if _runtime_actuator_can_access_point(actuator, task.pick_point, settings)
+            and point_clear_of_scene(
+                task.pick_point,
+                constraints,
+                extra_radius_m=0.5 * float(actuator.geometry.morphology.base_radius_m),
+            )
         }
         place_actuators = {
             actuator.actuator_id
             for actuator in machine.actuators
             if _runtime_actuator_can_access_point(actuator, task.place_point, settings)
+            and point_clear_of_scene(
+                task.place_point,
+                constraints,
+                extra_radius_m=0.5 * float(actuator.geometry.morphology.base_radius_m),
+            )
         }
 
         if pick_actuators:
@@ -317,6 +336,11 @@ def _evaluate_native_task_feasibility(
             destination_hits += 1
 
         corridor_ok = _runtime_machine_can_support_transfer(machine, task, settings)
+        corridor_ok = corridor_ok and _runtime_scene_can_support_transfer(
+            machine=machine,
+            task=task,
+            constraints=constraints,
+        )
         if corridor_ok:
             corridor_hits += 1
 
@@ -405,10 +429,10 @@ def _native_task_result(
             packaging_loss_ratio=packaging_loss_ratio,
         )
 
-    footprint_limit_x, footprint_limit_y = task_model["footprint_limit_m"]
-    if footprint_x > float(footprint_limit_x) * 1.18 or footprint_y > float(footprint_limit_y) * 1.18:
+    runtime = instantiate_candidate_machine_runtime(candidate)
+    if not machine_fits_workspace(runtime, margin_m=float(settings["clearance_margin_m"])):
         return _native_reject(
-            reason="footprint_exceeds_limit",
+            reason="workspace_bounds_shortfall",
             aggregate=aggregate,
             reach_x=reach_x,
             reach_y=reach_y,
@@ -786,6 +810,37 @@ def _runtime_machine_can_support_transfer(
         transfer_x <= reach_x + corridor_margin
         and transfer_y <= reach_y + corridor_margin
         and transfer_z <= reach_z + corridor_margin
+    )
+
+
+def _runtime_scene_can_support_transfer(
+    *,
+    machine: MachineRuntime,
+    task: TaskInstance,
+    constraints: Any,
+) -> bool:
+    primary = machine.primary_actuator()
+    carrier_radius = 0.5 * float(primary.geometry.morphology.base_radius_m)
+    top_z = float(machine.workspace.bounds_max[2])
+    pick = task.pick_point
+    place = task.place_point
+    high_clearance_z = min(
+        top_z - 0.02,
+        max(float(pick[2]), float(place[2])) + max(0.12, float(task.object_diameter_m)),
+    )
+    shell_y = machine.workspace.bounds_max[1] - max(0.06, float(constraints.clearance_margin_m))
+    arc_mid_y = 0.5 * (float(pick[1]) + float(place[1])) + 0.2 * (
+        float(machine.workspace.bounds_max[1]) - float(machine.workspace.bounds_min[1])
+    )
+    candidate_paths = (
+        (pick, place),
+        (pick, (float(pick[0]), float(pick[1]), high_clearance_z), (float(place[0]), float(place[1]), high_clearance_z), place),
+        (pick, (float(pick[0]), shell_y, high_clearance_z), (float(place[0]), shell_y, high_clearance_z), place),
+        (pick, (0.5 * (float(pick[0]) + float(place[0])), arc_mid_y, high_clearance_z), place),
+    )
+    return any(
+        polyline_scene_clearance_margin(path, constraints, extra_radius_m=carrier_radius) >= 0.0
+        for path in candidate_paths
     )
 
 

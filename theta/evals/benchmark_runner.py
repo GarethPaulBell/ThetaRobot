@@ -152,7 +152,8 @@ def run_benchmark(
     coordination_summary = _coordination_summary(global_leaderboard)
     motion_archetype_summary = _motion_archetype_summary(global_leaderboard)
     evaluation_mode_summary = _evaluation_mode_summary(global_leaderboard)
-    architecture_summary = _architecture_summary(global_leaderboard)
+    scene_coverage_summary = _scene_coverage_summary(global_leaderboard, cfg["task_model"])
+    execution_uncertainty_summary = _execution_uncertainty_summary(global_leaderboard, cfg["task_model"])
     production_benchmark_summary = _production_benchmark_summary(
         task_model=cfg["task_model"],
         scoring=cfg["scoring"],
@@ -160,6 +161,13 @@ def run_benchmark(
         benchmark_runtime_s=benchmark_runtime_s,
         sensitivity_runtime_s=sensitivity_runtime_s,
     )
+    simulation_bridge_summary = _simulation_bridge_summary(
+        global_leaderboard=global_leaderboard,
+        task_model=cfg["task_model"],
+        production_benchmark_summary=production_benchmark_summary,
+    )
+    architecture_summary = _architecture_summary(global_leaderboard)
+    deployment_realism_summary = _deployment_realism_summary(global_leaderboard)
     production_debug_artifacts = _write_production_debug_exports(
         run_root=run_root,
         summary_path=run_root / "summary.json",
@@ -198,7 +206,11 @@ def run_benchmark(
         "coordination_summary": coordination_summary,
         "motion_archetype_summary": motion_archetype_summary,
         "evaluation_mode_summary": evaluation_mode_summary,
+        "scene_coverage_summary": scene_coverage_summary,
+        "execution_uncertainty_summary": execution_uncertainty_summary,
+        "simulation_bridge_summary": simulation_bridge_summary,
         "architecture_summary": architecture_summary,
+        "deployment_realism_summary": deployment_realism_summary,
         "production_benchmark_summary": production_benchmark_summary,
         "production_debug_artifacts": production_debug_artifacts,
         "verdict_summary": verdict_summary,
@@ -272,7 +284,11 @@ def run_benchmark(
         coordination_summary=coordination_summary,
         motion_archetype_summary=motion_archetype_summary,
         evaluation_mode_summary=evaluation_mode_summary,
+        scene_coverage_summary=scene_coverage_summary,
+        execution_uncertainty_summary=execution_uncertainty_summary,
+        simulation_bridge_summary=simulation_bridge_summary,
         architecture_summary=architecture_summary,
+        deployment_realism_summary=deployment_realism_summary,
         production_benchmark_summary=production_benchmark_summary,
         production_debug_artifacts=production_debug_artifacts,
         verdict_summary=verdict_summary,
@@ -478,6 +494,27 @@ def _validate_task_model(task_model: dict[str, Any]) -> None:
             ],
             "task_model.native_motion_planner",
         )
+    execution_uncertainty = task_model.get("execution_uncertainty")
+    if execution_uncertainty is not None:
+        _require_fields(
+            execution_uncertainty,
+            [
+                "enabled",
+                "arrival_perturbation_s",
+                "latency_spread_s",
+                "response_time_scale",
+                "state_estimation_error_m",
+                "grasp_execution_error_m",
+                "place_execution_error_m",
+                "recovery_state_error_trigger_m",
+                "recovery_clearance_margin_trigger_m",
+                "recovery_delay_s",
+                "replan_delay_s",
+                "replan_on_scene_blocking",
+                "max_recovery_attempts",
+            ],
+            "task_model.execution_uncertainty",
+        )
     production_benchmark = task_model.get("production_benchmark")
     if production_benchmark is not None:
         _require_fields(
@@ -494,14 +531,84 @@ def _validate_task_model(task_model: dict[str, Any]) -> None:
             ],
             "task_model.production_benchmark",
         )
+    scene_realism = task_model.get("scene_realism")
+    if scene_realism is not None:
+        _require_fields(
+            scene_realism,
+            [
+                "enabled",
+                "scene_variant_count",
+                "benchmark_scene_presets",
+                "max_tasks_per_scene",
+                "synthetic_obstacle_radius_scale",
+                "synthetic_obstacle_lateral_offset_scale",
+                "obstacle_clearance_margin_m",
+                "obstacle_height_fraction",
+                "source_state_offsets_m",
+                "destination_state_offsets_m",
+            ],
+            "task_model.scene_realism",
+        )
+    simulation_bridge = task_model.get("simulation_bridge")
+    if simulation_bridge is not None:
+        _require_fields(
+            simulation_bridge,
+            [
+                "mode_label",
+                "scene_fidelity_level",
+                "occupancy_precision_mode",
+                "obstacle_aware_planning_active",
+                "full_simulation_ready",
+                "not_full_simulation_reasons",
+            ],
+            "task_model.simulation_bridge",
+        )
 
 
 def _validate_cost_model(cost_model: dict[str, Any]) -> None:
-    _require_fields(cost_model, ["component_costs", "complexity_weights"], "cost_model")
+    _require_fields(
+        cost_model,
+        [
+            "component_costs",
+            "controls_integration_costs",
+            "sensing_instrumentation_costs",
+            "deployment_labor",
+            "deployment_complexity_weights",
+        ],
+        "cost_model",
+    )
     _require_fields(
         cost_model["component_costs"],
         ["linear_axis", "rotary_joint", "gripper", "controller_channel"],
         "cost_model.component_costs",
+    )
+    _require_fields(
+        cost_model["controls_integration_costs"],
+        ["base", "per_motion_axis", "per_actuator", "per_mover", "per_shared_zone_link", "shared_zone_supervisor"],
+        "cost_model.controls_integration_costs",
+    )
+    _require_fields(
+        cost_model["sensing_instrumentation_costs"],
+        ["base", "per_actuator", "per_effector", "per_shared_zone_link", "dense_array_monitoring"],
+        "cost_model.sensing_instrumentation_costs",
+    )
+    _require_fields(
+        cost_model["deployment_labor"],
+        [
+            "engineering_rate_per_hour",
+            "commissioning_base_hours",
+            "per_motion_axis_hours",
+            "per_effector_hours",
+            "shared_zone_coordination_hours",
+            "per_m2_hours",
+            "family_calibration_hours",
+        ],
+        "cost_model.deployment_labor",
+    )
+    _require_fields(
+        cost_model["deployment_complexity_weights"],
+        ["controls_architecture", "sensing_instrumentation", "commissioning", "maintenance", "integration"],
+        "cost_model.deployment_complexity_weights",
     )
 
 
@@ -964,8 +1071,11 @@ def _coordination_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str,
             "winner_blocked_release_events": None,
             "winner_shared_zone_occupied_fraction": None,
             "winner_corridor_occupied_fraction": None,
+            "winner_scene_conditioned_conflicts": None,
+            "winner_scene_detour_reservations": None,
             "top10_reservation_delay_s_mean": None,
             "top10_corridor_conflicts_mean": None,
+            "top10_scene_conditioned_conflicts_mean": None,
         }
     winner = global_leaderboard[0]["metrics"]
     top_rows = global_leaderboard[:10]
@@ -980,12 +1090,19 @@ def _coordination_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str,
         "winner_blocked_release_events": int(winner.get("blocked_release_events", 0)),
         "winner_shared_zone_occupied_fraction": round(float(winner.get("shared_zone_occupied_fraction", 0.0)), 6),
         "winner_corridor_occupied_fraction": round(float(winner.get("corridor_occupied_fraction", 0.0)), 6),
+        "winner_scene_conditioned_conflicts": int(winner.get("coordination_scene_conditioned_conflicts", 0)),
+        "winner_scene_detour_reservations": int(winner.get("coordination_scene_detour_reservations", 0)),
         "top10_reservation_delay_s_mean": round(
             sum(float(row["metrics"].get("reservation_delay_s", 0.0)) for row in top_rows) / len(top_rows),
             6,
         ),
         "top10_corridor_conflicts_mean": round(
             sum(float(row["metrics"].get("corridor_conflicts", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+        "top10_scene_conditioned_conflicts_mean": round(
+            sum(float(row["metrics"].get("coordination_scene_conditioned_conflicts", 0.0)) for row in top_rows)
+            / len(top_rows),
             6,
         ),
     }
@@ -1037,6 +1154,195 @@ def _evaluation_mode_summary(global_leaderboard: list[dict[str, Any]]) -> dict[s
     }
 
 
+def _scene_coverage_summary(global_leaderboard: list[dict[str, Any]], task_model: dict[str, Any]) -> dict[str, Any]:
+    scene_cfg = task_model.get("scene_realism", {})
+    if not global_leaderboard:
+        return {
+            "scene_realism_enabled": bool(scene_cfg.get("enabled", False)),
+            "configured_scene_variant_count": int(scene_cfg.get("scene_variant_count", 0)),
+            "configured_scene_presets": list(scene_cfg.get("benchmark_scene_presets", [])),
+            "max_tasks_per_scene": int(scene_cfg.get("max_tasks_per_scene", 0)),
+            "winner_scene_count": 0,
+            "winner_coordination_scene_count": 0,
+            "winner_scene_detour_task_fraction": 0.0,
+            "winner_scene_obstacle_pressure_mean": 0.0,
+            "winner_refinement_task_fraction": 0.0,
+            "winner_refinement_selected_tier": "topology_only",
+            "top10_scene_count_mean": 0.0,
+            "top10_coordination_scene_count_mean": 0.0,
+            "top10_scene_detour_task_fraction_mean": 0.0,
+            "top10_scene_obstacle_pressure_mean": 0.0,
+            "top10_refinement_task_fraction_mean": 0.0,
+        }
+    top_rows = global_leaderboard[:10]
+    scene_counts = [int(row["metrics"].get("trajectory_planned_scene_count", 0)) for row in top_rows]
+    coordination_scene_counts = [int(row["metrics"].get("coordination_evaluated_scene_count", 0)) for row in top_rows]
+    detour_task_fractions = [
+        float(row["metrics"].get("trajectory_scene_detour_task_count", 0))
+        / max(1, int(row["metrics"].get("trajectory_planned_task_count", 0)))
+        for row in top_rows
+    ]
+    refinement_task_fractions = [
+        float(row["metrics"].get("trajectory_refinement_task_count", 0))
+        / max(1, int(row["metrics"].get("trajectory_planned_task_count", 0)))
+        for row in top_rows
+    ]
+    obstacle_pressures = [float(row["metrics"].get("trajectory_scene_obstacle_pressure_mean", 0.0)) for row in top_rows]
+    winner_metrics = global_leaderboard[0]["metrics"]
+    return {
+        "scene_realism_enabled": bool(scene_cfg.get("enabled", False)),
+        "configured_scene_variant_count": int(scene_cfg.get("scene_variant_count", 0)),
+        "configured_scene_presets": [str(item) for item in scene_cfg.get("benchmark_scene_presets", [])],
+        "max_tasks_per_scene": int(scene_cfg.get("max_tasks_per_scene", 0)),
+        "winner_scene_count": int(winner_metrics.get("trajectory_planned_scene_count", 0)),
+        "winner_coordination_scene_count": int(winner_metrics.get("coordination_evaluated_scene_count", 0)),
+        "winner_scene_detour_task_fraction": round(
+            float(winner_metrics.get("trajectory_scene_detour_task_count", 0))
+            / max(1, int(winner_metrics.get("trajectory_planned_task_count", 0))),
+            6,
+        ),
+        "winner_scene_obstacle_pressure_mean": round(
+            float(winner_metrics.get("trajectory_scene_obstacle_pressure_mean", 0.0)),
+            6,
+        ),
+        "winner_refinement_task_fraction": round(
+            float(winner_metrics.get("trajectory_refinement_task_count", 0))
+            / max(1, int(winner_metrics.get("trajectory_planned_task_count", 0))),
+            6,
+        ),
+        "winner_refinement_selected_tier": str(
+            winner_metrics.get("trajectory_refinement_selected_tier", "topology_only")
+        ),
+        "top10_scene_count_mean": round(sum(scene_counts) / len(scene_counts), 6),
+        "top10_coordination_scene_count_mean": round(sum(coordination_scene_counts) / len(coordination_scene_counts), 6),
+        "top10_scene_detour_task_fraction_mean": round(sum(detour_task_fractions) / len(detour_task_fractions), 6),
+        "top10_scene_obstacle_pressure_mean": round(sum(obstacle_pressures) / len(obstacle_pressures), 6),
+        "top10_refinement_task_fraction_mean": round(sum(refinement_task_fractions) / len(refinement_task_fractions), 6),
+    }
+
+
+def _execution_uncertainty_summary(
+    global_leaderboard: list[dict[str, Any]],
+    task_model: dict[str, Any],
+) -> dict[str, Any]:
+    uncertainty_cfg = task_model.get("execution_uncertainty", {})
+    if not global_leaderboard:
+        return {
+            "execution_uncertainty_enabled": bool(uncertainty_cfg.get("enabled", False)),
+            "winner_execution_perturbed_task_fraction": 0.0,
+            "winner_execution_recovery_event_fraction": 0.0,
+            "winner_execution_replan_event_fraction": 0.0,
+            "winner_execution_failure_event_fraction": 0.0,
+            "winner_execution_state_error_mean_m": 0.0,
+            "winner_execution_latency_mean_s": 0.0,
+            "top10_execution_perturbed_task_fraction_mean": 0.0,
+            "top10_execution_recovery_event_fraction_mean": 0.0,
+            "top10_execution_replan_event_fraction_mean": 0.0,
+            "top10_execution_failure_event_fraction_mean": 0.0,
+        }
+    top_rows = global_leaderboard[:10]
+    winner_metrics = global_leaderboard[0]["metrics"]
+    return {
+        "execution_uncertainty_enabled": bool(uncertainty_cfg.get("enabled", False)),
+        "winner_execution_perturbed_task_fraction": round(
+            float(winner_metrics.get("coordination_execution_perturbed_task_fraction", 0.0)),
+            6,
+        ),
+        "winner_execution_recovery_event_fraction": round(
+            float(winner_metrics.get("coordination_execution_recovery_event_fraction", 0.0)),
+            6,
+        ),
+        "winner_execution_replan_event_fraction": round(
+            float(winner_metrics.get("coordination_execution_replan_event_fraction", 0.0)),
+            6,
+        ),
+        "winner_execution_failure_event_fraction": round(
+            float(winner_metrics.get("coordination_execution_failure_event_fraction", 0.0)),
+            6,
+        ),
+        "winner_execution_state_error_mean_m": round(
+            float(winner_metrics.get("coordination_execution_state_error_mean_m", 0.0)),
+            6,
+        ),
+        "winner_execution_latency_mean_s": round(
+            float(winner_metrics.get("coordination_execution_latency_mean_s", 0.0)),
+            6,
+        ),
+        "top10_execution_perturbed_task_fraction_mean": round(
+            sum(float(row["metrics"].get("coordination_execution_perturbed_task_fraction", 0.0)) for row in top_rows)
+            / len(top_rows),
+            6,
+        ),
+        "top10_execution_recovery_event_fraction_mean": round(
+            sum(float(row["metrics"].get("coordination_execution_recovery_event_fraction", 0.0)) for row in top_rows)
+            / len(top_rows),
+            6,
+        ),
+        "top10_execution_replan_event_fraction_mean": round(
+            sum(float(row["metrics"].get("coordination_execution_replan_event_fraction", 0.0)) for row in top_rows)
+            / len(top_rows),
+            6,
+        ),
+        "top10_execution_failure_event_fraction_mean": round(
+            sum(float(row["metrics"].get("coordination_execution_failure_event_fraction", 0.0)) for row in top_rows)
+            / len(top_rows),
+            6,
+        ),
+    }
+
+
+def _simulation_bridge_summary(
+    *,
+    global_leaderboard: list[dict[str, Any]],
+    task_model: dict[str, Any],
+    production_benchmark_summary: dict[str, Any],
+) -> dict[str, Any]:
+    bridge_cfg = task_model.get("simulation_bridge", {})
+    native_feasibility_cfg = task_model.get("native_feasibility", {})
+    planner_cfg = task_model.get("native_motion_planner", {})
+    top_rows = global_leaderboard[:10]
+    if not top_rows:
+        return {
+            "mode_label": str(bridge_cfg.get("mode_label", "benchmark_native")),
+            "scene_fidelity_level": str(bridge_cfg.get("scene_fidelity_level", "unknown")),
+            "task_batch_size": int(native_feasibility_cfg.get("max_tasks", 0)),
+            "occupancy_precision_mode": str(bridge_cfg.get("occupancy_precision_mode", "unknown")),
+            "planner_iteration_cap": int(planner_cfg.get("iteration_cap", 0)),
+            "obstacle_aware_planning_active": bool(bridge_cfg.get("obstacle_aware_planning_active", False)),
+            "execution_uncertainty_active": bool(task_model.get("execution_uncertainty", {}).get("enabled", False)),
+            "full_simulation_ready": bool(bridge_cfg.get("full_simulation_ready", False)),
+            "not_full_simulation_reasons": list(bridge_cfg.get("not_full_simulation_reasons", [])),
+            "candidate_runtime_per_task_s_top10_mean": 0.0,
+            "candidate_runtime_per_scene_s_top10_mean": 0.0,
+            "native_mode_fraction_top10": 0.0,
+            "benchmark_runtime_s": round(float(production_benchmark_summary.get("benchmark_runtime_s", 0.0)), 6),
+        }
+    per_task = [float(row["metrics"].get("candidate_runtime_per_task_s", 0.0)) for row in top_rows]
+    per_scene = [
+        float(row["metrics"].get("candidate_runtime_s", 0.0))
+        / max(1, int(row["metrics"].get("coordination_evaluated_scene_count", 0)))
+        for row in top_rows
+    ]
+    native_mode_fraction = sum(
+        1 for row in top_rows if str(row["metrics"].get("evaluation_mode", "")) == "native_mode"
+    ) / len(top_rows)
+    return {
+        "mode_label": str(bridge_cfg.get("mode_label", "benchmark_native")),
+        "scene_fidelity_level": str(bridge_cfg.get("scene_fidelity_level", "unknown")),
+        "task_batch_size": int(native_feasibility_cfg.get("max_tasks", 0)),
+        "occupancy_precision_mode": str(bridge_cfg.get("occupancy_precision_mode", "unknown")),
+        "planner_iteration_cap": int(planner_cfg.get("iteration_cap", 0)),
+        "obstacle_aware_planning_active": bool(bridge_cfg.get("obstacle_aware_planning_active", False)),
+        "execution_uncertainty_active": bool(task_model.get("execution_uncertainty", {}).get("enabled", False)),
+        "full_simulation_ready": bool(bridge_cfg.get("full_simulation_ready", False)),
+        "not_full_simulation_reasons": [str(item) for item in bridge_cfg.get("not_full_simulation_reasons", [])],
+        "candidate_runtime_per_task_s_top10_mean": round(sum(per_task) / len(per_task), 6),
+        "candidate_runtime_per_scene_s_top10_mean": round(sum(per_scene) / len(per_scene), 6),
+        "native_mode_fraction_top10": round(native_mode_fraction, 6),
+        "benchmark_runtime_s": round(float(production_benchmark_summary.get("benchmark_runtime_s", 0.0)), 6),
+    }
+
+
 def _production_benchmark_summary(
     *,
     task_model: dict[str, Any],
@@ -1074,8 +1380,6 @@ def _production_benchmark_summary(
     omitted_realism_terms = [
         "full obstacle-aware continuous collision geometry against arbitrary scene meshes",
         "globally optimal trajectory optimization with jerk-limited control and replanning",
-        "closed-loop execution feedback, uncertainty propagation, and recovery policies",
-        "BOM-level integration, commissioning, maintenance, and controls cost estimation",
     ]
     return {
         "candidate_runtime_budget_s": round(candidate_budget, 6),
@@ -1122,19 +1426,18 @@ def _production_benchmark_summary(
 
 def _surrogate_fraction_summary(scoring: dict[str, Any]) -> dict[str, Any]:
     primary = scoring.get("primary_objective", {})
-    native_terms = {
+    explicit_terms = {
         "throughput_weight": float(primary.get("throughput_weight", 0.0)),
         "throughput_deficit_weight": float(primary.get("throughput_deficit_weight", 0.0)),
+        "capex_weight": float(primary.get("capex_weight", 0.0)),
+        "complexity_weight": float(primary.get("complexity_weight", 0.0)),
         "conflict_weight": float(primary.get("conflict_weight", 0.0)),
         "waiting_time_weight": float(primary.get("waiting_time_weight", 0.0)),
         "utilisation_balance_weight": float(primary.get("utilisation_balance_weight", 0.0)),
     }
-    surrogate_terms = {
-        "capex_weight": float(primary.get("capex_weight", 0.0)),
-        "complexity_weight": float(primary.get("complexity_weight", 0.0)),
-    }
-    total_weight = sum(native_terms.values()) + sum(surrogate_terms.values())
-    total_term_count = len(native_terms) + len(surrogate_terms)
+    surrogate_terms: dict[str, float] = {}
+    total_weight = sum(explicit_terms.values())
+    total_term_count = len(explicit_terms)
     return {
         "term_fraction": round(len(surrogate_terms) / max(1, total_term_count), 6),
         "weight_fraction": round(sum(surrogate_terms.values()) / max(1e-9, total_weight), 6),
@@ -1182,6 +1485,35 @@ def _write_production_debug_exports(
             trajectory_path = debug_dir / "winner_trajectory_replay.json"
             save_json(trajectory_path, trajectory_payload)
             artifacts["winner_trajectory_replay"] = str(trajectory_path)
+            execution_payload = _winner_execution_replay_payload(
+                winner["candidate"],
+                task_model,
+                seed=int(winner["candidate"]["seed"]),
+                max_tasks=int(config.get("debug_max_serialized_tasks", 4)),
+            )
+            execution_path = debug_dir / "winner_execution_replay.json"
+            save_json(execution_path, execution_payload)
+            artifacts["winner_execution_replay"] = str(execution_path)
+            refinement_payload = _refinement_case_replay_payload(
+                global_leaderboard=global_leaderboard,
+                task_model=task_model,
+                max_tasks=int(config.get("debug_max_serialized_tasks", 4)),
+            )
+            if refinement_payload is not None:
+                refinement_path = debug_dir / "refinement_case_replay.json"
+                save_json(refinement_path, refinement_payload)
+                artifacts["refinement_case_replay"] = str(refinement_path)
+            execution_failure_payload = _execution_failure_replay_payload(
+                global_leaderboard=global_leaderboard,
+                task_model=task_model,
+                max_tasks=int(config.get("debug_max_serialized_tasks", 4)),
+            )
+            execution_failure_path = debug_dir / "execution_failure_replay.json"
+            save_json(
+                execution_failure_path,
+                execution_failure_payload or {"available": False, "task_count": 0, "tasks": []},
+            )
+            artifacts["execution_failure_replay"] = str(execution_failure_path)
 
         if bool(config.get("export_occupancy_conflict_trace", False)):
             trace_payload = _winner_occupancy_trace_payload(
@@ -1244,6 +1576,71 @@ def _winner_trajectory_debug_payload(
         payload["planner_mode"] = bundle.planner_mode
     payload["tasks"] = serialized_tasks
     return payload
+
+
+def _winner_execution_replay_payload(
+    candidate: dict[str, Any],
+    task_model: dict[str, Any],
+    *,
+    seed: int,
+    max_tasks: int,
+) -> dict[str, Any]:
+    reach = precheck_reachability(candidate, task_model)
+    traj = estimate_trajectory(candidate, task_model, reach)
+    coord = run_coordination_sim(candidate, task_model, traj, seed)
+    return {
+        "candidate_id": candidate["candidate_id"],
+        "genotype_id": candidate.get("genotype_id"),
+        "family": candidate["family"],
+        "seed": int(seed),
+        "evaluation_mode": coord.evaluation_mode,
+        "task_count": min(max_tasks, len(coord.execution_trace)),
+        "tasks": list(coord.execution_trace[:max_tasks]),
+    }
+
+
+def _refinement_case_replay_payload(
+    *,
+    global_leaderboard: list[dict[str, Any]],
+    task_model: dict[str, Any],
+    max_tasks: int,
+) -> dict[str, Any] | None:
+    for row in global_leaderboard:
+        candidate = row["candidate"]
+        if int(row["metrics"].get("trajectory_refinement_task_count", 0)) <= 0:
+            continue
+        if not isinstance(candidate.get("machine_genotype"), dict):
+            continue
+        try:
+            runtime = instantiate_candidate_machine_runtime(candidate)
+        except ValueError:
+            continue
+        tasks = list(sample_feasibility_tasks(task_model, runtime.workspace))
+        refined_tasks: list[dict[str, Any]] = []
+        for task in tasks:
+            bundle = plan_machine_task_trajectory(runtime, task, task_model)
+            selected_plan = bundle.selected
+            if selected_plan is None or int(getattr(selected_plan, "refinement_iteration", 0)) <= 0:
+                continue
+            refined_tasks.append(
+                {
+                    "task": _serialize_task_instance(task),
+                    "planner_mode": bundle.planner_mode,
+                    "candidate_count": len(bundle.candidates),
+                    "selected_plan": _serialize_selected_plan(selected_plan),
+                }
+            )
+            if len(refined_tasks) >= max_tasks:
+                break
+        if refined_tasks:
+            return {
+                "candidate_id": candidate["candidate_id"],
+                "genotype_id": candidate.get("genotype_id"),
+                "family": candidate["family"],
+                "task_count": len(refined_tasks),
+                "tasks": refined_tasks,
+            }
+    return None
 
 
 def _winner_occupancy_trace_payload(
@@ -1317,13 +1714,43 @@ def _failure_case_replay_payload(
     return None
 
 
+def _execution_failure_replay_payload(
+    *,
+    global_leaderboard: list[dict[str, Any]],
+    task_model: dict[str, Any],
+    max_tasks: int,
+) -> dict[str, Any] | None:
+    for row in global_leaderboard:
+        if int(row["metrics"].get("coordination_execution_failure_events", 0)) <= 0:
+            continue
+        candidate = row["candidate"]
+        seed = int(candidate["seed"])
+        reach = precheck_reachability(candidate, task_model)
+        traj = estimate_trajectory(candidate, task_model, reach)
+        coord = run_coordination_sim(candidate, task_model, traj, seed)
+        failed = [event for event in coord.execution_trace if bool(event.get("execution", {}).get("failure_event", False))]
+        if not failed:
+            continue
+        return {
+            "candidate_id": candidate["candidate_id"],
+            "genotype_id": candidate.get("genotype_id"),
+            "family": candidate["family"],
+            "seed": seed,
+            "task_count": min(max_tasks, len(failed)),
+            "tasks": failed[:max_tasks],
+        }
+    return None
+
+
 def _serialize_task_instance(task: Any) -> dict[str, Any]:
     return {
         "task_id": str(task.task_id),
+        "scene_id": str(getattr(task, "scene_id", "scene_base")),
         "pick_point": [round(float(value), 6) for value in task.pick_point],
         "place_point": [round(float(value), 6) for value in task.place_point],
         "object_diameter_m": round(float(task.object_diameter_m), 6),
         "object_mass_kg": round(float(task.object_mass_kg), 6),
+        "scene_obstacles": list(getattr(task, "scene_obstacles", ())),
     }
 
 
@@ -1339,6 +1766,15 @@ def _serialize_selected_plan(plan: Any | None) -> dict[str, Any] | None:
         "path_length_m": round(float(plan.path_length_m), 6),
         "energy_proxy": round(float(plan.energy_proxy), 6),
         "clearance_margin": round(float(plan.clearance_margin), 6),
+        "scene_obstacle_count": int(getattr(plan, "scene_obstacle_count", 0)),
+        "scene_direct_path_blocked": bool(getattr(plan, "scene_direct_path_blocked", False)),
+        "scene_detour_required": bool(getattr(plan, "scene_detour_required", False)),
+        "scene_obstacle_pressure": round(float(getattr(plan, "scene_obstacle_pressure", 0.0)), 6),
+        "constraining_geometry_id": str(getattr(plan, "constraining_geometry_id", "")),
+        "constraining_geometry_type": str(getattr(plan, "constraining_geometry_type", "")),
+        "refinement_tier": str(getattr(plan, "refinement_tier", "topology_only")),
+        "refined_from_archetype": str(getattr(plan, "refined_from_archetype", getattr(plan, "archetype", ""))),
+        "refinement_iteration": int(getattr(plan, "refinement_iteration", 0)),
         "shared_volume_exposure": round(float(plan.shared_volume_exposure), 6),
         "local_zone_exposure": round(float(plan.local_zone_exposure), 6),
         "segments": [
@@ -1402,6 +1838,52 @@ def _architecture_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str,
         ),
         "top10_architecture_robustness_margin_min_mean": round(
             sum(float(row["metrics"].get("architecture_robustness_margin_min", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+    }
+
+
+def _deployment_realism_summary(global_leaderboard: list[dict[str, Any]]) -> dict[str, Any]:
+    if not global_leaderboard:
+        return {
+            "winner_dominant_capex_driver": None,
+            "winner_dominant_complexity_driver": None,
+            "winner_controls_capex_cost": None,
+            "winner_sensing_capex_cost": None,
+            "winner_commissioning_capex_cost": None,
+            "winner_controls_architecture_burden": None,
+            "winner_sensing_instrumentation_burden": None,
+            "winner_commissioning_burden": None,
+            "winner_maintenance_burden": None,
+            "winner_integration_burden": None,
+            "top10_maintenance_burden_mean": None,
+            "top10_integration_burden_mean": None,
+        }
+    winner_metrics = global_leaderboard[0]["metrics"]
+    top_rows = global_leaderboard[:10]
+    return {
+        "winner_dominant_capex_driver": str(winner_metrics.get("deployment_dominant_capex_driver")),
+        "winner_dominant_complexity_driver": str(winner_metrics.get("deployment_dominant_complexity_driver")),
+        "winner_controls_capex_cost": round(float(winner_metrics.get("deployment_controls_capex_cost", 0.0)), 6),
+        "winner_sensing_capex_cost": round(float(winner_metrics.get("deployment_sensing_capex_cost", 0.0)), 6),
+        "winner_commissioning_capex_cost": round(float(winner_metrics.get("deployment_commissioning_capex_cost", 0.0)), 6),
+        "winner_controls_architecture_burden": round(
+            float(winner_metrics.get("deployment_controls_architecture_burden", 0.0)),
+            6,
+        ),
+        "winner_sensing_instrumentation_burden": round(
+            float(winner_metrics.get("deployment_sensing_instrumentation_burden", 0.0)),
+            6,
+        ),
+        "winner_commissioning_burden": round(float(winner_metrics.get("deployment_commissioning_burden", 0.0)), 6),
+        "winner_maintenance_burden": round(float(winner_metrics.get("deployment_maintenance_burden", 0.0)), 6),
+        "winner_integration_burden": round(float(winner_metrics.get("deployment_integration_burden", 0.0)), 6),
+        "top10_maintenance_burden_mean": round(
+            sum(float(row["metrics"].get("deployment_maintenance_burden", 0.0)) for row in top_rows) / len(top_rows),
+            6,
+        ),
+        "top10_integration_burden_mean": round(
+            sum(float(row["metrics"].get("deployment_integration_burden", 0.0)) for row in top_rows) / len(top_rows),
             6,
         ),
     }

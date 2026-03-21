@@ -10,7 +10,11 @@ from .architecture_generator import build_baseline_candidate, generate_family_ba
 from .architecture_language import parse_family_specs
 from .coordination_sim import run_coordination_sim
 from .reachability import precheck_reachability
-from .scoring import estimate_capex, estimate_complexity, score_candidate, throughput_regime_metrics
+from .scoring import (
+    estimate_deployment_profile,
+    score_candidate,
+    throughput_regime_metrics,
+)
 from .trajectory_estimator import estimate_trajectory
 
 
@@ -124,13 +128,14 @@ def evaluate_seed(
         coordination_start = time.perf_counter()
         coord = run_coordination_sim(candidate, task_model_cfg, traj, seed)
         coordination_runtime_s = time.perf_counter() - coordination_start
-        capex = estimate_capex(candidate, cost_model_cfg)
-        complexity = estimate_complexity(
+        deployment = estimate_deployment_profile(
             candidate,
+            cost_model_cfg,
             mover_utilisation=coord.mover_utilisation,
             waiting_time_s=coord.waiting_time_s,
-            cost_model_cfg=cost_model_cfg,
         )
+        capex = deployment.capex
+        complexity = deployment.complexity
         breakdown = score_candidate(
             throughput=coord.throughput,
             throughput_target=throughput_target,
@@ -173,6 +178,14 @@ def evaluate_seed(
                 "trajectory_selected_archetype": traj.selected_archetype,
                 "trajectory_planner_mode": traj.planner_mode,
                 "trajectory_planned_task_count": traj.planned_task_count,
+                "trajectory_planned_scene_count": traj.planned_scene_count,
+                "trajectory_scene_obstacle_task_count": traj.scene_obstacle_task_count,
+                "trajectory_scene_detour_task_count": traj.scene_detour_task_count,
+                "trajectory_scene_obstacle_pressure_mean": traj.scene_obstacle_pressure_mean,
+                "trajectory_scene_direct_path_blocked_fraction": traj.scene_direct_path_blocked_fraction,
+                "trajectory_refinement_task_count": traj.refinement_task_count,
+                "trajectory_refinement_iteration_mean": traj.refinement_iteration_mean,
+                "trajectory_refinement_selected_tier": traj.refinement_selected_tier,
                 "trajectory_segment_count": traj.trajectory_segment_count,
                 "trajectory_planner_iteration_count": traj.planner_iteration_count,
                 "trajectory_candidate_archetype_count": traj.candidate_archetype_count,
@@ -195,6 +208,19 @@ def evaluate_seed(
                 "trajectory_dynamic_infeasible_reason": traj.dynamic_infeasible_reason,
                 "coordination_evaluation_mode": coord.evaluation_mode,
                 "coordination_evaluated_task_count": coord.evaluated_task_count,
+                "coordination_evaluated_scene_count": coord.evaluated_scene_count,
+                "coordination_scene_conditioned_conflicts": coord.scene_conditioned_conflicts,
+                "coordination_scene_detour_reservations": coord.scene_detour_reservations,
+                "coordination_execution_perturbed_task_fraction": coord.execution_perturbed_task_fraction,
+                "coordination_execution_recovery_delay_s": coord.execution_recovery_delay_s,
+                "coordination_execution_state_error_mean_m": coord.execution_state_error_mean_m,
+                "coordination_execution_latency_mean_s": coord.execution_latency_mean_s,
+                "coordination_execution_recovery_event_fraction": coord.execution_recovery_event_fraction,
+                "coordination_execution_replan_event_fraction": coord.execution_replan_event_fraction,
+                "coordination_execution_failure_event_fraction": coord.execution_failure_event_fraction,
+                "coordination_execution_recovery_events": coord.execution_recovery_events,
+                "coordination_execution_replan_events": coord.execution_replan_events,
+                "coordination_execution_failure_events": coord.execution_failure_events,
                 "coordination_occupancy_query_count": coord.occupancy_query_count,
                 "coordination_conflict_resolution_count": coord.conflict_resolution_count,
                 "coordination_conflict_trace_event_count": len(coord.occupancy_conflict_trace),
@@ -250,6 +276,17 @@ def evaluate_seed(
                 "architecture_footprint_m3": round(architecture_footprint_m3, 6),
                 "architecture_robustness_margin_min": round(architecture_robustness_margin_min, 6),
                 "architecture_pareto_score": architecture_score,
+                "deployment_mechanical_capex_cost": deployment.mechanical_capex_cost,
+                "deployment_controls_capex_cost": deployment.controls_capex_cost,
+                "deployment_sensing_capex_cost": deployment.sensing_capex_cost,
+                "deployment_commissioning_capex_cost": deployment.commissioning_capex_cost,
+                "deployment_controls_architecture_burden": deployment.controls_architecture_burden,
+                "deployment_sensing_instrumentation_burden": deployment.sensing_instrumentation_burden,
+                "deployment_commissioning_burden": deployment.commissioning_burden,
+                "deployment_maintenance_burden": deployment.maintenance_burden,
+                "deployment_integration_burden": deployment.integration_burden,
+                "deployment_dominant_capex_driver": deployment.dominant_capex_driver,
+                "deployment_dominant_complexity_driver": deployment.dominant_complexity_driver,
                 "capex": breakdown.capex,
                 "complexity": breakdown.complexity,
                 "score_mode": breakdown.score_mode,

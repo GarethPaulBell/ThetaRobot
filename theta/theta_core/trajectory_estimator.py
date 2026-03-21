@@ -45,6 +45,14 @@ class TrajectoryEstimate:
     selected_archetype: str
     planner_mode: str
     planned_task_count: int
+    planned_scene_count: int
+    scene_obstacle_task_count: int
+    scene_detour_task_count: int
+    scene_obstacle_pressure_mean: float
+    scene_direct_path_blocked_fraction: float
+    refinement_task_count: int
+    refinement_iteration_mean: float
+    refinement_selected_tier: str
     trajectory_segment_count: int
     planner_iteration_count: int
     candidate_archetype_count: int
@@ -183,6 +191,14 @@ def _trajectory_estimate_from_selection(
             selected_archetype=selected_plan.archetype,
             planner_mode="proxy_kinodynamic",
             planned_task_count=1,
+            planned_scene_count=1,
+            scene_obstacle_task_count=0,
+            scene_detour_task_count=0,
+            scene_obstacle_pressure_mean=0.0,
+            scene_direct_path_blocked_fraction=0.0,
+            refinement_task_count=0,
+            refinement_iteration_mean=0.0,
+            refinement_selected_tier="topology_only",
             trajectory_segment_count=max(1, len(selected_plan.waypoints) - 1),
             planner_iteration_count=len(evaluations),
             candidate_archetype_count=plan_count,
@@ -216,6 +232,14 @@ def _trajectory_estimate_from_selection(
         selected_archetype=selected_plan.archetype,
         planner_mode="proxy_kinodynamic",
         planned_task_count=0,
+        planned_scene_count=1,
+        scene_obstacle_task_count=0,
+        scene_detour_task_count=0,
+        scene_obstacle_pressure_mean=0.0,
+        scene_direct_path_blocked_fraction=0.0,
+        refinement_task_count=0,
+        refinement_iteration_mean=0.0,
+        refinement_selected_tier="topology_only",
         trajectory_segment_count=max(1, len(selected_plan.waypoints) - 1),
         planner_iteration_count=len(evaluations),
         candidate_archetype_count=plan_count,
@@ -258,6 +282,14 @@ def _infeasible_estimate(
         selected_archetype=selected_archetype,
         planner_mode="proxy_kinodynamic",
         planned_task_count=0,
+        planned_scene_count=0,
+        scene_obstacle_task_count=0,
+        scene_detour_task_count=0,
+        scene_obstacle_pressure_mean=0.0,
+        scene_direct_path_blocked_fraction=0.0,
+        refinement_task_count=0,
+        refinement_iteration_mean=0.0,
+        refinement_selected_tier="topology_only",
         trajectory_segment_count=0,
         planner_iteration_count=0,
         candidate_archetype_count=candidate_archetype_count,
@@ -302,6 +334,7 @@ def _estimate_native_trajectory(
     selected_plans = []
     candidate_counts: list[int] = []
     feasible_counts: list[int] = []
+    planned_scene_ids: set[str] = set()
     fallback_reason = "native_planner_produced_no_candidates"
     planner_iteration_count = 0
     for task in tasks:
@@ -312,6 +345,7 @@ def _estimate_native_trajectory(
         feasible_counts.append(len(feasible))
         if bundle.selected is not None and bundle.selected.feasible:
             selected_plans.append(bundle.selected)
+            planned_scene_ids.add(str(getattr(task, "scene_id", "scene_base")))
         elif bundle.candidates:
             fallback_reason = bundle.candidates[0].dynamic_infeasible_reason or fallback_reason
 
@@ -328,6 +362,14 @@ def _estimate_native_trajectory(
             selected_archetype="none",
             planner_mode="task_native",
             planned_task_count=0,
+            planned_scene_count=len({str(getattr(task, 'scene_id', 'scene_base')) for task in tasks}),
+            scene_obstacle_task_count=0,
+            scene_detour_task_count=0,
+            scene_obstacle_pressure_mean=0.0,
+            scene_direct_path_blocked_fraction=0.0,
+            refinement_task_count=0,
+            refinement_iteration_mean=0.0,
+            refinement_selected_tier="topology_only",
             trajectory_segment_count=0,
             planner_iteration_count=planner_iteration_count,
             candidate_archetype_count=max(candidate_counts) if candidate_counts else 0,
@@ -362,6 +404,23 @@ def _estimate_native_trajectory(
         selected_archetype=_dominant_native_archetype(selected_plans),
         planner_mode="task_native",
         planned_task_count=len(selected_plans),
+        planned_scene_count=max(1, len(planned_scene_ids)),
+        scene_obstacle_task_count=sum(1 for plan in selected_plans if int(getattr(plan, "scene_obstacle_count", 0)) > 0),
+        scene_detour_task_count=sum(1 for plan in selected_plans if bool(getattr(plan, "scene_detour_required", False))),
+        scene_obstacle_pressure_mean=round(
+            statistics.mean(float(getattr(plan, "scene_obstacle_pressure", 0.0)) for plan in selected_plans),
+            6,
+        ),
+        scene_direct_path_blocked_fraction=round(
+            statistics.mean(1.0 if bool(getattr(plan, "scene_direct_path_blocked", False)) else 0.0 for plan in selected_plans),
+            6,
+        ),
+        refinement_task_count=sum(1 for plan in selected_plans if int(getattr(plan, "refinement_iteration", 0)) > 0),
+        refinement_iteration_mean=round(
+            statistics.mean(float(getattr(plan, "refinement_iteration", 0)) for plan in selected_plans),
+            6,
+        ),
+        refinement_selected_tier=_dominant_native_refinement_tier(selected_plans),
         trajectory_segment_count=int(round(statistics.mean(len(plan.segments) for plan in selected_plans))),
         planner_iteration_count=planner_iteration_count,
         candidate_archetype_count=max(candidate_counts) if candidate_counts else 0,
@@ -389,6 +448,15 @@ def _dominant_native_archetype(selected_plans: list[Any]) -> str:
     counts: dict[str, int] = {}
     for plan in selected_plans:
         counts[str(plan.archetype)] = counts.get(str(plan.archetype), 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
+
+
+def _dominant_native_refinement_tier(selected_plans: list[Any]) -> str:
+    counts: dict[str, int] = {}
+    for plan in selected_plans:
+        counts[str(getattr(plan, "refinement_tier", "topology_only"))] = (
+            counts.get(str(getattr(plan, "refinement_tier", "topology_only")), 0) + 1
+        )
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
 
 

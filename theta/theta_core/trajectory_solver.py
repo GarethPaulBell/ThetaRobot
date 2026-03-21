@@ -15,6 +15,7 @@ from .geometry import (
 )
 from .motion_archetypes import motion_archetype_settings
 from .runtime_types import MachineRuntime, TaskInstance, TrajectorySegment
+from .scene_graph import build_simulation_constraints, polyline_scene_clearance_details
 
 
 Vector3 = tuple[float, float, float]
@@ -34,6 +35,15 @@ class NativeTrajectoryPlan:
     envelope_penalty_m: float
     calibration_factor: float
     clearance_margin: float
+    scene_obstacle_count: int
+    scene_direct_path_blocked: bool
+    scene_detour_required: bool
+    scene_obstacle_pressure: float
+    constraining_geometry_id: str
+    constraining_geometry_type: str
+    refinement_tier: str
+    refined_from_archetype: str
+    refinement_iteration: int
     conflict_exposure: float
     shared_volume_exposure: float
     local_zone_exposure: float
@@ -66,6 +76,9 @@ class NativeTrajectoryPlanBundle:
 class _PathTopology:
     archetype: str
     waypoints: tuple[Vector3, ...]
+    refinement_tier: str
+    refined_from_archetype: str
+    refinement_iteration: int
     clearance_margin: float
     conflict_exposure: float
     shared_volume_exposure: float
@@ -74,6 +87,18 @@ class _PathTopology:
     blocked_release_risk: float
     packaging_violation_risk: float
     topology_rank: int
+
+
+@dataclass(frozen=True)
+class _ScenePathContext:
+    obstacle_count: int
+    direct_path_clearance_margin: float
+    direct_path_blocked: bool
+    obstacle_pressure: float
+    preferred_shell_y: float
+    preferred_arc_mid_y: float
+    direct_path_blocking_id: str | None
+    direct_path_blocking_type: str | None
 
 
 def plan_machine_task_trajectory(
@@ -92,7 +117,9 @@ def plan_machine_task_trajectory(
     """
 
     settings = _planner_settings(machine, task_model)
-    topologies = _generate_path_topologies(machine, task, settings)
+    constraints = build_simulation_constraints(machine, task, settings["task_model"])
+    scene_context = _scene_path_context(machine, task, constraints)
+    topologies = _generate_path_topologies(machine, task, settings, scene_context)
     candidates: list[NativeTrajectoryPlan] = []
     for topology in topologies[: int(settings["iteration_cap"])]:
         for speed_scale in settings["speed_scales"]:
@@ -103,6 +130,8 @@ def plan_machine_task_trajectory(
                     topology=topology,
                     speed_scale=float(speed_scale),
                     settings=settings,
+                    constraints=constraints,
+                    scene_context=scene_context,
                     reachability=reachability,
                 )
             )
@@ -164,6 +193,7 @@ def _planner_settings(machine: MachineRuntime, task_model: dict[str, Any]) -> di
         2.2 * float(primary.geometry.morphology.mass_kg) * 9.81,
     )
     return {
+        "task_model": task_model,
         "enabled_archetypes": tuple(motion_settings["enabled_archetypes"]),
         "weights": {
             "control_effort": float(weight_cfg.get("control_effort", 1.0)),
@@ -174,6 +204,10 @@ def _planner_settings(machine: MachineRuntime, task_model: dict[str, Any]) -> di
         "time_step_s": float(machine.workspace.discretization.time_step_s),
         "horizon_s": float(planner_cfg.get("horizon_s", min(6.0, float(task_model.get("evaluation_horizon_s", 6.0))))),
         "iteration_cap": int(planner_cfg.get("iteration_cap", 16)),
+        "refinement_offset_scales": tuple(
+            sorted(max(1.0, float(item)) for item in planner_cfg.get("refinement_offset_scales", [1.25, 1.55]))
+        ),
+        "refinement_lift_step_m": float(planner_cfg.get("refinement_lift_step_m", 0.06)),
         "brake_yield_pause_s": float(planner_cfg.get("brake_yield_pause_s", 0.18)),
         "max_velocity_m_per_s": max(0.1, max_velocity),
         "max_acceleration_m_per_s2": max(0.1, max_acceleration),
@@ -188,6 +222,7 @@ def _generate_path_topologies(
     machine: MachineRuntime,
     task: TaskInstance,
     settings: dict[str, Any],
+    scene_context: _ScenePathContext,
 ) -> tuple[_PathTopology, ...]:
     """Generate family-independent path topologies from workspace geometry."""
 
@@ -198,8 +233,9 @@ def _generate_path_topologies(
     diameter_margin = max(0.04, 1.4 * float(task.object_diameter_m))
     top_z = float(workspace.bounds_max[2])
     high_clearance_z = min(top_z - 0.02, max(float(pick[2]), float(place[2])) + max(0.12, diameter_margin))
-    shell_y = _select_shell_y(workspace, pick, place)
-    arc_mid_y = _select_arc_mid_y(workspace, pick, place, diameter_margin)
+    shell_y = scene_context.preferred_shell_y
+    arc_mid_y = scene_context.preferred_arc_mid_y
+    obstacle_pressure = float(scene_context.obstacle_pressure)
     topologies: list[_PathTopology] = []
 
     for topology_rank, archetype in enumerate(enabled):
@@ -210,13 +246,23 @@ def _generate_path_topologies(
                 _PathTopology(
                     archetype=archetype,
                     waypoints=waypoints,
+                    refinement_tier="topology_only",
+                    refined_from_archetype=archetype,
+                    refinement_iteration=0,
                     clearance_margin=round(clearance_margin, 6),
-                    conflict_exposure=0.66,
+                    conflict_exposure=round(min(1.0, 0.66 + 0.18 * obstacle_pressure), 6),
                     shared_volume_exposure=1.0,
-                    local_zone_exposure=0.56,
+                    local_zone_exposure=round(min(1.0, 0.56 + 0.08 * obstacle_pressure), 6),
                     reentry_cost=0.02,
-                    blocked_release_risk=0.48,
-                    packaging_violation_risk=_boundary_risk(workspace, waypoints, 0.3 * diameter_margin),
+                    blocked_release_risk=round(min(1.0, 0.48 + 0.12 * obstacle_pressure), 6),
+                    packaging_violation_risk=round(
+                        min(
+                            1.0,
+                            _boundary_risk(workspace, waypoints, 0.3 * diameter_margin)
+                            + 0.22 * obstacle_pressure,
+                        ),
+                        6,
+                    ),
                     topology_rank=topology_rank,
                 )
             )
@@ -232,13 +278,23 @@ def _generate_path_topologies(
                 _PathTopology(
                     archetype=archetype,
                     waypoints=waypoints,
+                    refinement_tier="topology_only",
+                    refined_from_archetype=archetype,
+                    refinement_iteration=0,
                     clearance_margin=round(top_z - lift_z - 0.02, 6),
-                    conflict_exposure=0.34,
-                    shared_volume_exposure=0.38,
+                    conflict_exposure=round(max(0.12, 0.34 - 0.08 * obstacle_pressure), 6),
+                    shared_volume_exposure=round(max(0.18, 0.38 - 0.06 * obstacle_pressure), 6),
                     local_zone_exposure=0.48,
-                    reentry_cost=0.05,
-                    blocked_release_risk=0.3,
-                    packaging_violation_risk=_boundary_risk(workspace, waypoints, 0.2 * diameter_margin),
+                    reentry_cost=round(0.05 + 0.04 * obstacle_pressure, 6),
+                    blocked_release_risk=round(max(0.12, 0.3 - 0.08 * obstacle_pressure), 6),
+                    packaging_violation_risk=round(
+                        min(
+                            1.0,
+                            _boundary_risk(workspace, waypoints, 0.2 * diameter_margin)
+                            + 0.08 * obstacle_pressure,
+                        ),
+                        6,
+                    ),
                     topology_rank=topology_rank,
                 )
             )
@@ -254,13 +310,23 @@ def _generate_path_topologies(
                 _PathTopology(
                     archetype=archetype,
                     waypoints=waypoints,
+                    refinement_tier="topology_only",
+                    refined_from_archetype=archetype,
+                    refinement_iteration=0,
                     clearance_margin=round(min(top_z - shell_z - 0.02, abs(shell_y - float(pick[1]))), 6),
-                    conflict_exposure=0.24,
-                    shared_volume_exposure=0.22,
-                    local_zone_exposure=0.42,
-                    reentry_cost=0.08,
-                    blocked_release_risk=0.22,
-                    packaging_violation_risk=_boundary_risk(workspace, waypoints, 0.12 * diameter_margin),
+                    conflict_exposure=round(max(0.08, 0.24 - 0.12 * obstacle_pressure), 6),
+                    shared_volume_exposure=round(max(0.12, 0.22 - 0.08 * obstacle_pressure), 6),
+                    local_zone_exposure=round(max(0.22, 0.42 - 0.1 * obstacle_pressure), 6),
+                    reentry_cost=round(0.08 + 0.06 * obstacle_pressure, 6),
+                    blocked_release_risk=round(max(0.08, 0.22 - 0.1 * obstacle_pressure), 6),
+                    packaging_violation_risk=round(
+                        min(
+                            1.0,
+                            _boundary_risk(workspace, waypoints, 0.12 * diameter_margin)
+                            + 0.04 * obstacle_pressure,
+                        ),
+                        6,
+                    ),
                     topology_rank=topology_rank,
                 )
             )
@@ -276,13 +342,23 @@ def _generate_path_topologies(
                 _PathTopology(
                     archetype=archetype,
                     waypoints=waypoints,
+                    refinement_tier="topology_only",
+                    refined_from_archetype=archetype,
+                    refinement_iteration=0,
                     clearance_margin=round(min(top_z - mid_z - 0.02, abs(arc_mid_y - 0.5 * (float(pick[1]) + float(place[1])))), 6),
-                    conflict_exposure=0.29,
-                    shared_volume_exposure=0.34,
-                    local_zone_exposure=0.45,
-                    reentry_cost=0.05,
-                    blocked_release_risk=0.27,
-                    packaging_violation_risk=_boundary_risk(workspace, waypoints, 0.16 * diameter_margin),
+                    conflict_exposure=round(max(0.1, 0.29 - 0.1 * obstacle_pressure), 6),
+                    shared_volume_exposure=round(max(0.16, 0.34 - 0.1 * obstacle_pressure), 6),
+                    local_zone_exposure=round(max(0.2, 0.45 - 0.08 * obstacle_pressure), 6),
+                    reentry_cost=round(0.05 + 0.05 * obstacle_pressure, 6),
+                    blocked_release_risk=round(max(0.1, 0.27 - 0.08 * obstacle_pressure), 6),
+                    packaging_violation_risk=round(
+                        min(
+                            1.0,
+                            _boundary_risk(workspace, waypoints, 0.16 * diameter_margin)
+                            + 0.05 * obstacle_pressure,
+                        ),
+                        6,
+                    ),
                     topology_rank=topology_rank,
                 )
             )
@@ -299,18 +375,130 @@ def _generate_path_topologies(
                 _PathTopology(
                     archetype=archetype,
                     waypoints=waypoints,
+                    refinement_tier="topology_only",
+                    refined_from_archetype=archetype,
+                    refinement_iteration=0,
                     clearance_margin=round(top_z - hold_z - 0.02, 6),
-                    conflict_exposure=0.18,
-                    shared_volume_exposure=0.18,
+                    conflict_exposure=round(max(0.06, 0.18 - 0.04 * obstacle_pressure), 6),
+                    shared_volume_exposure=round(max(0.08, 0.18 - 0.04 * obstacle_pressure), 6),
                     local_zone_exposure=0.36,
-                    reentry_cost=0.12,
-                    blocked_release_risk=0.14,
-                    packaging_violation_risk=_boundary_risk(workspace, waypoints, 0.12 * diameter_margin),
+                    reentry_cost=round(0.12 + 0.08 * obstacle_pressure, 6),
+                    blocked_release_risk=round(max(0.04, 0.14 - 0.03 * obstacle_pressure), 6),
+                    packaging_violation_risk=round(
+                        min(
+                            1.0,
+                            _boundary_risk(workspace, waypoints, 0.12 * diameter_margin)
+                            + 0.03 * obstacle_pressure,
+                        ),
+                        6,
+                    ),
                     topology_rank=topology_rank,
                 )
             )
 
-    return tuple(topologies)
+    return tuple(topologies) + _refined_topologies(
+        workspace=workspace,
+        task=task,
+        settings=settings,
+        scene_context=scene_context,
+        base_topologies=tuple(topologies),
+    )
+
+
+def _refined_topologies(
+    *,
+    workspace: Any,
+    task: TaskInstance,
+    settings: dict[str, Any],
+    scene_context: _ScenePathContext,
+    base_topologies: tuple[_PathTopology, ...],
+) -> tuple[_PathTopology, ...]:
+    if not scene_context.direct_path_blocked and scene_context.obstacle_pressure <= 0.0:
+        return tuple()
+
+    top_z = float(workspace.bounds_max[2])
+    mid_y = 0.5 * (float(task.pick_point[1]) + float(task.place_point[1]))
+    refined: list[_PathTopology] = []
+    for topology in base_topologies:
+        if topology.archetype == "direct_corridor":
+            continue
+        for iteration_idx, scale in enumerate(settings["refinement_offset_scales"], start=1):
+            waypoints = topology.waypoints
+            if topology.archetype == "arc_detour" and len(waypoints) == 3:
+                mid = waypoints[1]
+                refined_mid = (
+                    float(mid[0]),
+                    _clamp(
+                        mid_y + scale * (float(scene_context.preferred_arc_mid_y) - mid_y),
+                        float(workspace.bounds_min[1]) + 0.04,
+                        float(workspace.bounds_max[1]) - 0.04,
+                    ),
+                    min(top_z - 0.02, float(mid[2]) + iteration_idx * float(settings["refinement_lift_step_m"])),
+                )
+                new_waypoints = (waypoints[0], refined_mid, waypoints[2])
+            elif topology.archetype == "safe_shell" and len(waypoints) == 4:
+                shell_z = min(
+                    top_z - 0.02,
+                    max(float(waypoints[1][2]), float(waypoints[2][2])) + iteration_idx * float(settings["refinement_lift_step_m"]),
+                )
+                shell_y = _clamp(
+                    mid_y + scale * (float(scene_context.preferred_shell_y) - mid_y),
+                    float(workspace.bounds_min[1]) + 0.04,
+                    float(workspace.bounds_max[1]) - 0.04,
+                )
+                new_waypoints = (
+                    waypoints[0],
+                    (float(waypoints[1][0]), shell_y, shell_z),
+                    (float(waypoints[2][0]), shell_y, shell_z),
+                    waypoints[3],
+                )
+            elif topology.archetype == "vertical_first" and len(waypoints) == 4:
+                lift_z = min(top_z - 0.02, float(waypoints[1][2]) + iteration_idx * float(settings["refinement_lift_step_m"]))
+                shell_y = _clamp(
+                    mid_y + scale * (float(scene_context.preferred_shell_y) - mid_y),
+                    float(workspace.bounds_min[1]) + 0.04,
+                    float(workspace.bounds_max[1]) - 0.04,
+                )
+                new_waypoints = (
+                    waypoints[0],
+                    (float(waypoints[1][0]), float(waypoints[1][1]), lift_z),
+                    (float(waypoints[1][0]), shell_y, lift_z),
+                    (float(waypoints[2][0]), shell_y, lift_z),
+                    (float(waypoints[2][0]), float(waypoints[2][1]), lift_z),
+                    waypoints[3],
+                )
+            elif topology.archetype == "brake_and_yield" and len(waypoints) == 3:
+                hold = waypoints[1]
+                refined_hold = (
+                    float(hold[0]),
+                    _clamp(
+                        mid_y + scale * (float(scene_context.preferred_arc_mid_y) - mid_y),
+                        float(workspace.bounds_min[1]) + 0.04,
+                        float(workspace.bounds_max[1]) - 0.04,
+                    ),
+                    min(top_z - 0.02, float(hold[2]) + 0.5 * iteration_idx * float(settings["refinement_lift_step_m"])),
+                )
+                new_waypoints = (waypoints[0], refined_hold, waypoints[2])
+            else:
+                continue
+            refined.append(
+                _PathTopology(
+                    archetype=topology.archetype,
+                    waypoints=new_waypoints,
+                    refinement_tier="clearance_refined",
+                    refined_from_archetype=topology.archetype,
+                    refinement_iteration=iteration_idx,
+                    clearance_margin=round(float(topology.clearance_margin) + 0.02 * iteration_idx, 6),
+                    conflict_exposure=round(max(0.04, float(topology.conflict_exposure) - 0.03 * iteration_idx), 6),
+                    shared_volume_exposure=round(max(0.06, float(topology.shared_volume_exposure) - 0.02 * iteration_idx), 6),
+                    local_zone_exposure=round(max(0.08, float(topology.local_zone_exposure) - 0.015 * iteration_idx), 6),
+                    reentry_cost=round(float(topology.reentry_cost) + 0.025 * iteration_idx, 6),
+                    blocked_release_risk=round(max(0.02, float(topology.blocked_release_risk) - 0.02 * iteration_idx), 6),
+                    packaging_violation_risk=round(max(0.0, float(topology.packaging_violation_risk) - 0.02 * iteration_idx), 6),
+                    topology_rank=int(topology.topology_rank),
+                )
+            )
+    return tuple(refined)
 
 
 def _evaluate_topology(
@@ -320,10 +508,19 @@ def _evaluate_topology(
     topology: _PathTopology,
     speed_scale: float,
     settings: dict[str, Any],
+    constraints: Any,
+    scene_context: _ScenePathContext,
     reachability: Any | None,
 ) -> NativeTrajectoryPlan:
     primary = machine.primary_actuator()
     morphology = primary.geometry.morphology
+    scene_clearance = polyline_scene_clearance_details(
+        topology.waypoints,
+        constraints,
+        extra_radius_m=0.5 * float(morphology.base_radius_m),
+    )
+    if scene_clearance.margin_m < 0.0:
+        return _failed_plan(topology, task.task_id, speed_scale, "scene_obstacle_collision", scene_context)
     total_mass_kg = float(morphology.mass_kg) + float(task.object_mass_kg)
     size_scale = 1.0 + 0.8 * float(task.object_diameter_m)
     mass_scale = 1.0 + 0.4 * float(task.object_mass_kg)
@@ -337,13 +534,13 @@ def _evaluate_topology(
     segment_lengths = _segment_lengths(topology.waypoints)
     path_length_m = sum(segment_lengths)
     if path_length_m <= 1e-9:
-        return _failed_plan(topology, task.task_id, speed_scale, "degenerate_path_length")
+        return _failed_plan(topology, task.task_id, speed_scale, "degenerate_path_length", scene_context)
 
     total_time_s = _profile_time(path_length_m, speed_cap, accel_cap)
     if topology.archetype == "brake_and_yield":
         total_time_s += float(settings["brake_yield_pause_s"])
     if total_time_s > float(settings["horizon_s"]):
-        return _failed_plan(topology, task.task_id, speed_scale, "planner_horizon_exceeded")
+        return _failed_plan(topology, task.task_id, speed_scale, "planner_horizon_exceeded", scene_context)
 
     control_effort = 0.0
     collision_potential = 0.0
@@ -425,10 +622,13 @@ def _evaluate_topology(
             segments.append(segment)
             elapsed_s += segment_time
 
+        scene_clearance_penalty = max(0.0, 0.08 - float(scene_clearance.margin_m))
         objective_cost = (
             float(settings["weights"]["control_effort"]) * control_effort
             + float(settings["weights"]["collision_potential"]) * collision_potential
             + float(settings["weights"]["strain_penalty"]) * strain_penalty
+            + 6.0 * scene_clearance_penalty
+            + 0.12 * float(topology.refinement_iteration)
         )
         energy_proxy = (
             path_length_m * (0.92 + 0.08 * float(speed_scale))
@@ -447,7 +647,19 @@ def _evaluate_topology(
             vertical_path_m=round(_polyline_vertical_length(topology.waypoints), 6),
             envelope_penalty_m=round(max(0.0, path_length_m - _distance3(topology.waypoints[0], topology.waypoints[-1])), 6),
             calibration_factor=1.0,
-            clearance_margin=topology.clearance_margin,
+            clearance_margin=round(min(topology.clearance_margin, scene_clearance.margin_m), 6),
+            scene_obstacle_count=int(scene_context.obstacle_count),
+            scene_direct_path_blocked=bool(scene_context.direct_path_blocked),
+            scene_detour_required=bool(
+                topology.archetype != "direct_corridor"
+                and (scene_context.direct_path_blocked or scene_context.obstacle_pressure >= 0.35)
+            ),
+            scene_obstacle_pressure=round(float(scene_context.obstacle_pressure), 6),
+            constraining_geometry_id=str(scene_clearance.blocking_obstacle_id or scene_context.direct_path_blocking_id or ""),
+            constraining_geometry_type=str(scene_clearance.blocking_obstacle_type or scene_context.direct_path_blocking_type or ""),
+            refinement_tier=str(topology.refinement_tier),
+            refined_from_archetype=str(topology.refined_from_archetype),
+            refinement_iteration=int(topology.refinement_iteration),
             conflict_exposure=topology.conflict_exposure,
             shared_volume_exposure=topology.shared_volume_exposure,
             local_zone_exposure=topology.local_zone_exposure,
@@ -467,10 +679,16 @@ def _evaluate_topology(
             segments=tuple(segments),
         )
     except DynamicallyInfeasible as exc:
-        return _failed_plan(topology, task.task_id, speed_scale, str(exc))
+        return _failed_plan(topology, task.task_id, speed_scale, str(exc), scene_context)
 
 
-def _failed_plan(topology: _PathTopology, task_id: str, speed_scale: float, reason: str) -> NativeTrajectoryPlan:
+def _failed_plan(
+    topology: _PathTopology,
+    task_id: str,
+    speed_scale: float,
+    reason: str,
+    scene_context: _ScenePathContext,
+) -> NativeTrajectoryPlan:
     return NativeTrajectoryPlan(
         feasible=False,
         task_id=task_id,
@@ -484,6 +702,18 @@ def _failed_plan(topology: _PathTopology, task_id: str, speed_scale: float, reas
         envelope_penalty_m=float("inf"),
         calibration_factor=1.0,
         clearance_margin=topology.clearance_margin,
+        scene_obstacle_count=int(scene_context.obstacle_count),
+        scene_direct_path_blocked=bool(scene_context.direct_path_blocked),
+        scene_detour_required=bool(
+            topology.archetype != "direct_corridor"
+            and (scene_context.direct_path_blocked or scene_context.obstacle_pressure >= 0.35)
+        ),
+        scene_obstacle_pressure=round(float(scene_context.obstacle_pressure), 6),
+        constraining_geometry_id=str(scene_context.direct_path_blocking_id or ""),
+        constraining_geometry_type=str(scene_context.direct_path_blocking_type or ""),
+        refinement_tier=str(topology.refinement_tier),
+        refined_from_archetype=str(topology.refined_from_archetype),
+        refinement_iteration=int(topology.refinement_iteration),
         conflict_exposure=topology.conflict_exposure,
         shared_volume_exposure=topology.shared_volume_exposure,
         local_zone_exposure=topology.local_zone_exposure,
@@ -502,6 +732,90 @@ def _failed_plan(topology: _PathTopology, task_id: str, speed_scale: float, reas
         dynamic_infeasible_reason=reason,
         segments=tuple(),
     )
+
+
+def _scene_path_context(
+    machine: MachineRuntime,
+    task: TaskInstance,
+    constraints: Any,
+) -> _ScenePathContext:
+    workspace = machine.workspace
+    pick = task.pick_point
+    place = task.place_point
+    morphology = machine.primary_actuator().geometry.morphology
+    corridor_radius = 0.5 * float(task.object_diameter_m) + 0.5 * float(morphology.base_radius_m)
+    direct_clearance = polyline_scene_clearance_details(
+        (pick, place),
+        constraints,
+        extra_radius_m=corridor_radius,
+    )
+    obstacle_pressure = _scene_obstacle_pressure(constraints, pick, place, corridor_radius)
+    preferred_shell_y = _preferred_detour_side_y(workspace, constraints, pick, place, corridor_radius)
+    preferred_arc_mid_y = 0.5 * (0.5 * (float(pick[1]) + float(place[1])) + preferred_shell_y)
+    return _ScenePathContext(
+        obstacle_count=len(tuple(getattr(constraints, "obstacles", ()))),
+        direct_path_clearance_margin=round(float(direct_clearance.margin_m), 6),
+        direct_path_blocked=bool(
+            direct_clearance.margin_m < max(0.01, float(getattr(constraints, "clearance_margin_m", 0.02)))
+        ),
+        obstacle_pressure=round(float(obstacle_pressure), 6),
+        preferred_shell_y=round(float(preferred_shell_y), 6),
+        preferred_arc_mid_y=round(float(preferred_arc_mid_y), 6),
+        direct_path_blocking_id=direct_clearance.blocking_obstacle_id,
+        direct_path_blocking_type=direct_clearance.blocking_obstacle_type,
+    )
+
+
+def _scene_obstacle_pressure(
+    constraints: Any,
+    pick: Vector3,
+    place: Vector3,
+    corridor_radius: float,
+) -> float:
+    obstacles = tuple(getattr(constraints, "obstacles", ()))
+    if not obstacles:
+        return 0.0
+    pressure = 0.0
+    required_padding = corridor_radius + float(getattr(constraints, "carried_object_radius_m", 0.0)) + float(
+        getattr(constraints, "clearance_margin_m", 0.0)
+    )
+    for obstacle in obstacles:
+        distance = _point_to_segment_distance(tuple(float(value) for value in obstacle.center), pick, place)
+        active_gap = float(getattr(obstacle, "reference_radius_m", obstacle.radius_m)) + required_padding
+        pressure = max(pressure, _clamp((active_gap + 0.08 - distance) / max(0.05, active_gap + 0.08), 0.0, 1.0))
+    return pressure
+
+
+def _preferred_detour_side_y(
+    workspace: Any,
+    constraints: Any,
+    pick: Vector3,
+    place: Vector3,
+    corridor_radius: float,
+) -> float:
+    fallback = _select_shell_y(workspace, pick, place)
+    obstacles = tuple(getattr(constraints, "obstacles", ()))
+    if not obstacles:
+        return fallback
+    weighted_y = 0.0
+    total_weight = 0.0
+    for obstacle in obstacles:
+        distance = _point_to_segment_distance(tuple(float(value) for value in obstacle.center), pick, place)
+        active_gap = float(getattr(obstacle, "reference_radius_m", obstacle.radius_m)) + corridor_radius + float(
+            getattr(constraints, "clearance_margin_m", 0.0)
+        )
+        weight = _clamp((active_gap + 0.12 - distance) / max(0.05, active_gap + 0.12), 0.0, 1.0)
+        if weight <= 0.0:
+            continue
+        weighted_y += weight * float(obstacle.center[1])
+        total_weight += weight
+    if total_weight <= 1e-9:
+        return fallback
+    obstacle_mean_y = weighted_y / total_weight
+    mid_y = 0.5 * (float(pick[1]) + float(place[1]))
+    upper = float(workspace.bounds_max[1]) - 0.04
+    lower = float(workspace.bounds_min[1]) + 0.04
+    return lower if obstacle_mean_y >= mid_y else upper
 
 
 def _runtime_manipulability(machine: MachineRuntime, topology: _PathTopology, reachability: Any | None) -> float:
@@ -626,6 +940,27 @@ def _distance3(a: Vector3, b: Vector3) -> float:
     dy = float(a[1]) - float(b[1])
     dz = float(a[2]) - float(b[2])
     return math.sqrt(dx * dx + dy * dy + dz * dz)
+
+
+def _point_to_segment_distance(point: Vector3, start: Vector3, end: Vector3) -> float:
+    seg_x = float(end[0]) - float(start[0])
+    seg_y = float(end[1]) - float(start[1])
+    seg_z = float(end[2]) - float(start[2])
+    seg_norm_sq = seg_x * seg_x + seg_y * seg_y + seg_z * seg_z
+    if seg_norm_sq <= 1e-12:
+        return _distance3(point, start)
+    t = (
+        (float(point[0]) - float(start[0])) * seg_x
+        + (float(point[1]) - float(start[1])) * seg_y
+        + (float(point[2]) - float(start[2])) * seg_z
+    ) / seg_norm_sq
+    t = _clamp(t, 0.0, 1.0)
+    closest = (
+        float(start[0]) + t * seg_x,
+        float(start[1]) + t * seg_y,
+        float(start[2]) + t * seg_z,
+    )
+    return _distance3(point, closest)
 
 
 def _scale(vector: Vector3, scalar: float) -> Vector3:

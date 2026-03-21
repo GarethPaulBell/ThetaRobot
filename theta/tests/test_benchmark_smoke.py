@@ -38,7 +38,11 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("coordination_summary", summary_payload)
         self.assertIn("motion_archetype_summary", summary_payload)
         self.assertIn("evaluation_mode_summary", summary_payload)
+        self.assertIn("scene_coverage_summary", summary_payload)
+        self.assertIn("execution_uncertainty_summary", summary_payload)
+        self.assertIn("simulation_bridge_summary", summary_payload)
         self.assertIn("architecture_summary", summary_payload)
+        self.assertIn("deployment_realism_summary", summary_payload)
         self.assertIn("production_benchmark_summary", summary_payload)
         self.assertIn("production_debug_artifacts", summary_payload)
         self.assertIn("verdict_summary", summary_payload)
@@ -50,9 +54,52 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("winner_pick_zone_conflicts", summary_payload["coordination_summary"])
         self.assertIn("winner_place_zone_conflicts", summary_payload["coordination_summary"])
         self.assertIn("winner_shared_zone_occupied_fraction", summary_payload["coordination_summary"])
+        self.assertIn("winner_scene_conditioned_conflicts", summary_payload["coordination_summary"])
+        self.assertIn("winner_scene_detour_reservations", summary_payload["coordination_summary"])
         self.assertIn("winner_selected_archetype", summary_payload["motion_archetype_summary"])
         self.assertIn("winner_evaluation_mode", summary_payload["evaluation_mode_summary"])
+        self.assertIn("winner_scene_count", summary_payload["scene_coverage_summary"])
+        self.assertEqual(summary_payload["scene_coverage_summary"]["configured_scene_variant_count"], 4)
+        self.assertEqual(
+            summary_payload["scene_coverage_summary"]["configured_scene_presets"],
+            ["scene_base", "cluttered_lane", "asymmetric_lane", "stress"],
+        )
+        self.assertEqual(summary_payload["scene_coverage_summary"]["max_tasks_per_scene"], 4)
+        self.assertGreaterEqual(summary_payload["scene_coverage_summary"]["winner_scene_count"], 2)
+        self.assertGreaterEqual(
+            summary_payload["scene_coverage_summary"]["winner_coordination_scene_count"],
+            2,
+        )
+        self.assertIn("winner_scene_detour_task_fraction", summary_payload["scene_coverage_summary"])
+        self.assertIn("winner_scene_obstacle_pressure_mean", summary_payload["scene_coverage_summary"])
+        self.assertIn("winner_refinement_task_fraction", summary_payload["scene_coverage_summary"])
+        self.assertIn("winner_refinement_selected_tier", summary_payload["scene_coverage_summary"])
+        self.assertTrue(summary_payload["execution_uncertainty_summary"]["execution_uncertainty_enabled"])
+        self.assertIn(
+            "winner_execution_perturbed_task_fraction",
+            summary_payload["execution_uncertainty_summary"],
+        )
+        self.assertIn(
+            "winner_execution_recovery_event_fraction",
+            summary_payload["execution_uncertainty_summary"],
+        )
+        self.assertIn(
+            "winner_execution_failure_event_fraction",
+            summary_payload["execution_uncertainty_summary"],
+        )
+        self.assertEqual(summary_payload["simulation_bridge_summary"]["mode_label"], "scene_realistic_bridge")
+        self.assertFalse(summary_payload["simulation_bridge_summary"]["full_simulation_ready"])
+        self.assertTrue(summary_payload["simulation_bridge_summary"]["obstacle_aware_planning_active"])
+        self.assertTrue(summary_payload["simulation_bridge_summary"]["execution_uncertainty_active"])
+        self.assertIn(
+            "no arbitrary scene-mesh collision geometry",
+            summary_payload["simulation_bridge_summary"]["not_full_simulation_reasons"],
+        )
         self.assertIn("winner_architecture_pareto_score", summary_payload["architecture_summary"])
+        self.assertIn("winner_dominant_capex_driver", summary_payload["deployment_realism_summary"])
+        self.assertIn("winner_dominant_complexity_driver", summary_payload["deployment_realism_summary"])
+        self.assertIn("winner_controls_capex_cost", summary_payload["deployment_realism_summary"])
+        self.assertIn("winner_maintenance_burden", summary_payload["deployment_realism_summary"])
         self.assertIn("benchmark_runtime_budget_pass", summary_payload["production_benchmark_summary"])
         self.assertIn("simplified_surrogate_term_fraction", summary_payload["production_benchmark_summary"])
         self.assertIn("omitted_realism_terms", summary_payload["production_benchmark_summary"])
@@ -65,6 +112,23 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("coordination_evaluation_mode", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("evaluation_mode", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("trajectory_planner_iteration_count", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("trajectory_planned_scene_count", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("trajectory_scene_obstacle_task_count", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("trajectory_scene_detour_task_count", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("trajectory_scene_obstacle_pressure_mean", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("trajectory_refinement_task_count", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("trajectory_refinement_iteration_mean", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("trajectory_refinement_selected_tier", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_evaluated_scene_count", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_scene_conditioned_conflicts", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_scene_detour_reservations", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_execution_perturbed_task_fraction", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_execution_recovery_event_fraction", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_execution_failure_event_fraction", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("deployment_controls_capex_cost", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("deployment_commissioning_capex_cost", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("deployment_maintenance_burden", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("deployment_dominant_complexity_driver", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("coordination_occupancy_query_count", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("candidate_runtime_s", summary_payload["global_leaderboard"][0]["metrics"])
 
@@ -75,8 +139,11 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertTrue((run_root / "sensitivity_summary.json").exists())
         self.assertTrue((run_root / "debug" / "winner_replay_manifest.json").exists())
         self.assertTrue((run_root / "debug" / "winner_trajectory_replay.json").exists())
+        self.assertTrue((run_root / "debug" / "winner_execution_replay.json").exists())
+        self.assertTrue((run_root / "debug" / "refinement_case_replay.json").exists())
         self.assertTrue((run_root / "debug" / "winner_occupancy_conflict_trace.json").exists())
         self.assertTrue((run_root / "debug" / "failure_case_replay.json").exists())
+        self.assertTrue((run_root / "debug" / "execution_failure_replay.json").exists())
 
 
 if __name__ == "__main__":

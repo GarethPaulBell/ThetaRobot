@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from .runtime_types import TaskInstance, WorkspaceState
+from .scene_graph import sample_scene_variants, scene_realism_settings
 
 
 def native_feasibility_settings(task_model: dict[str, Any]) -> dict[str, float | int]:
@@ -51,36 +53,53 @@ def sample_feasibility_tasks(
     settle_time_s = _range_mean(handling.get("settle_time_s", (0.0, 0.0)))
 
     tasks: list[TaskInstance] = []
+    scene_variants = sample_scene_variants(task_model, workspace)
+    scene_settings = scene_realism_settings(task_model)
+    per_scene_limit = min(
+        int(scene_settings["max_tasks_per_scene"]),
+        max(1, int(math.ceil(int(settings["max_tasks"]) / max(1, len(scene_variants))))),
+    )
     # When Stage 6 has a literal workspace, sample around the actual source and
     # destination regions so reachability is conditioned on real machine
     # geometry. The fallback path preserves the older task-model-only behavior.
-    pick_points = _sample_pick_place_points(
-        workspace=workspace,
-        region_dims=pick_region,
-        region_kind="source",
-        samples_per_axis=int(settings["samples_per_axis"]),
-    )
-    place_points = _sample_pick_place_points(
-        workspace=workspace,
-        region_dims=place_region,
-        region_kind="destination",
-        samples_per_axis=int(settings["samples_per_axis"]),
-    )
-    for pick_idx, pick_point in enumerate(pick_points):
-        for place_idx, place_point in enumerate(place_points):
-            tasks.append(
-                TaskInstance(
-                    task_id=f"native_feasibility_{pick_idx:02d}_{place_idx:02d}",
-                    pick_point=pick_point,
-                    place_point=place_point,
-                    object_mass_kg=0.001 * mass_g,
-                    object_diameter_m=0.001 * diameter_mm,
-                    settle_time_s=settle_time_s,
-                    service_jitter_s=0.0,
+    for scene in scene_variants:
+        scene_task_count = 0
+        pick_points = _sample_pick_place_points(
+            workspace=workspace,
+            region_dims=pick_region,
+            region_kind="source",
+            samples_per_axis=int(settings["samples_per_axis"]),
+            scene_offset=scene.source_offset_m,
+        )
+        place_points = _sample_pick_place_points(
+            workspace=workspace,
+            region_dims=place_region,
+            region_kind="destination",
+            samples_per_axis=int(settings["samples_per_axis"]),
+            scene_offset=scene.destination_offset_m,
+        )
+        for pick_idx, pick_point in enumerate(pick_points):
+            for place_idx, place_point in enumerate(place_points):
+                tasks.append(
+                    TaskInstance(
+                        task_id=f"{scene.scene_id}_native_feasibility_{pick_idx:02d}_{place_idx:02d}",
+                        pick_point=pick_point,
+                        place_point=place_point,
+                        scene_id=scene.scene_id,
+                        scene_obstacles=tuple(dict(item) for item in scene.obstacles),
+                        object_mass_kg=0.001 * mass_g,
+                        object_diameter_m=0.001 * diameter_mm,
+                        settle_time_s=settle_time_s,
+                        service_jitter_s=0.0,
+                    )
                 )
-            )
-            if len(tasks) >= int(settings["max_tasks"]):
-                return tuple(tasks)
+                scene_task_count += 1
+                if len(tasks) >= int(settings["max_tasks"]):
+                    return tuple(tasks)
+                if scene_task_count >= per_scene_limit:
+                    break
+            if scene_task_count >= per_scene_limit:
+                break
     return tuple(tasks)
 
 
@@ -105,6 +124,7 @@ def _sample_pick_place_points(
     region_dims: list[float],
     region_kind: str,
     samples_per_axis: int,
+    scene_offset: tuple[float, float, float] = (0.0, 0.0, 0.0),
 ) -> list[tuple[float, float, float]]:
     if workspace is None:
         return _sample_region_points(region_dims, samples_per_axis)
@@ -129,9 +149,9 @@ def _sample_pick_place_points(
     z_offsets = _centered_axis_offsets(max(0.0, z_extent), max(1, min(2, samples_per_axis)))
     return [
         (
-            _clip(region.center[0] + dx, workspace.bounds_min[0], workspace.bounds_max[0]),
-            _clip(region.center[1] + dy, workspace.bounds_min[1], workspace.bounds_max[1]),
-            _clip(region.center[2] + dz, workspace.bounds_min[2], workspace.bounds_max[2]),
+            _clip(region.center[0] + dx + float(scene_offset[0]), workspace.bounds_min[0], workspace.bounds_max[0]),
+            _clip(region.center[1] + dy + float(scene_offset[1]), workspace.bounds_min[1], workspace.bounds_max[1]),
+            _clip(region.center[2] + dz + float(scene_offset[2]), workspace.bounds_min[2], workspace.bounds_max[2]),
         )
         for dx in x_offsets
         for dy in y_offsets

@@ -165,9 +165,43 @@ class CoordinationPhase3Tests(unittest.TestCase):
         self.assertEqual(result.evaluation_mode, "native_mode")
         self.assertGreaterEqual(result.completed_tasks, 0)
         self.assertGreaterEqual(result.evaluated_task_count, 1)
+        self.assertGreaterEqual(result.scene_conditioned_conflicts, 0)
+        self.assertGreaterEqual(result.scene_detour_reservations, 0)
         self.assertGreaterEqual(result.occupancy_query_count, 0)
         self.assertGreaterEqual(result.conflict_resolution_count, 0)
         self.assertIsInstance(result.occupancy_conflict_trace, tuple)
+        self.assertGreaterEqual(result.execution_perturbed_task_fraction, 0.0)
+        self.assertGreaterEqual(result.execution_latency_mean_s, 0.0)
+        self.assertIsInstance(result.execution_trace, tuple)
+
+    def test_native_coordination_reports_execution_recovery_metrics(self) -> None:
+        from benchmark.architecture_types import instantiate_machine_candidates, load_machine_genotypes
+        from theta_core.reachability import precheck_reachability
+        from theta_core.trajectory_estimator import estimate_trajectory
+        from theta_core.coordination_sim import run_coordination_sim
+
+        task_model = yaml.safe_load((REPO_ROOT / "benchmark" / "task_model.yaml").read_text(encoding="utf-8"))
+        task_model["architecture_genotypes"]["enabled_ids"] = ["cartesian_tall_clearance"]
+        task_model["execution_uncertainty"]["state_estimation_error_m"] = [0.03, 0.03, 0.015]
+        task_model["execution_uncertainty"]["grasp_execution_error_m"] = [0.03, 0.03, 0.015]
+        task_model["execution_uncertainty"]["recovery_state_error_trigger_m"] = 0.01
+        families_cfg = yaml.safe_load((REPO_ROOT / "benchmark" / "families.yaml").read_text(encoding="utf-8"))
+        records = load_machine_genotypes(REPO_ROOT, task_model, families_cfg)
+        candidate = instantiate_machine_candidates(records, families_cfg, seed=11, benchmark_version="test")[0]
+        reach = precheck_reachability(candidate, task_model)
+        traj = estimate_trajectory(candidate, task_model, reach)
+
+        result = run_coordination_sim(candidate, task_model, traj, seed=17)
+
+        self.assertEqual(result.evaluation_mode, "native_mode")
+        self.assertGreater(result.execution_perturbed_task_fraction, 0.0)
+        self.assertGreaterEqual(result.execution_recovery_event_fraction, 0.0)
+        self.assertGreaterEqual(result.execution_replan_event_fraction, 0.0)
+        self.assertGreaterEqual(result.execution_state_error_mean_m, 0.0)
+        self.assertTrue(result.execution_trace)
+        self.assertIn("nominal_plan", result.execution_trace[0])
+        self.assertIn("executed_plan", result.execution_trace[0])
+        self.assertIn("execution", result.execution_trace[0])
 
 
 if __name__ == "__main__":
