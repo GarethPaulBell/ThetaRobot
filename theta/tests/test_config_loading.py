@@ -43,6 +43,8 @@ class ConfigLoadingTests(unittest.TestCase):
             ["scene_base", "cluttered_lane", "asymmetric_lane", "stress"],
         )
         self.assertEqual(cfg["task_model"]["scene_realism"]["max_tasks_per_scene"], 4)
+        self.assertTrue(cfg["task_model"]["scene_realism"]["generalized_geometry_active"])
+        self.assertIn("capsule", cfg["task_model"]["scene_realism"]["supported_geometry_types"])
         self.assertEqual(len(cfg["task_model"]["scene_realism"]["source_state_offsets_m"]), 3)
         self.assertEqual(len(cfg["task_model"]["scene_realism"]["destination_state_offsets_m"]), 3)
         self.assertIn("simulation_bridge", cfg["task_model"])

@@ -47,6 +47,7 @@ class TrajectoryEstimate:
     planned_task_count: int
     planned_scene_count: int
     scene_obstacle_task_count: int
+    scene_generalized_geometry_task_count: int
     scene_detour_task_count: int
     scene_obstacle_pressure_mean: float
     scene_direct_path_blocked_fraction: float
@@ -193,6 +194,7 @@ def _trajectory_estimate_from_selection(
             planned_task_count=1,
             planned_scene_count=1,
             scene_obstacle_task_count=0,
+            scene_generalized_geometry_task_count=0,
             scene_detour_task_count=0,
             scene_obstacle_pressure_mean=0.0,
             scene_direct_path_blocked_fraction=0.0,
@@ -234,6 +236,7 @@ def _trajectory_estimate_from_selection(
         planned_task_count=0,
         planned_scene_count=1,
         scene_obstacle_task_count=0,
+        scene_generalized_geometry_task_count=0,
         scene_detour_task_count=0,
         scene_obstacle_pressure_mean=0.0,
         scene_direct_path_blocked_fraction=0.0,
@@ -284,6 +287,7 @@ def _infeasible_estimate(
         planned_task_count=0,
         planned_scene_count=0,
         scene_obstacle_task_count=0,
+        scene_generalized_geometry_task_count=0,
         scene_detour_task_count=0,
         scene_obstacle_pressure_mean=0.0,
         scene_direct_path_blocked_fraction=0.0,
@@ -364,6 +368,7 @@ def _estimate_native_trajectory(
             planned_task_count=0,
             planned_scene_count=len({str(getattr(task, 'scene_id', 'scene_base')) for task in tasks}),
             scene_obstacle_task_count=0,
+            scene_generalized_geometry_task_count=0,
             scene_detour_task_count=0,
             scene_obstacle_pressure_mean=0.0,
             scene_direct_path_blocked_fraction=0.0,
@@ -406,6 +411,9 @@ def _estimate_native_trajectory(
         planned_task_count=len(selected_plans),
         planned_scene_count=max(1, len(planned_scene_ids)),
         scene_obstacle_task_count=sum(1 for plan in selected_plans if int(getattr(plan, "scene_obstacle_count", 0)) > 0),
+        scene_generalized_geometry_task_count=sum(
+            1 for plan in selected_plans if int(getattr(plan, "scene_generalized_geometry_count", 0)) > 0
+        ),
         scene_detour_task_count=sum(1 for plan in selected_plans if bool(getattr(plan, "scene_detour_required", False))),
         scene_obstacle_pressure_mean=round(
             statistics.mean(float(getattr(plan, "scene_obstacle_pressure", 0.0)) for plan in selected_plans),

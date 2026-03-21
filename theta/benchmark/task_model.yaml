@@ -138,6 +138,8 @@ scene_realism:
   scene_variant_count: 4
   benchmark_scene_presets: [scene_base, cluttered_lane, asymmetric_lane, stress]
   max_tasks_per_scene: 4
+  generalized_geometry_active: true
+  supported_geometry_types: [sphere, box, capsule, polygon_prism, compound]
   synthetic_obstacle_radius_scale: 0.08
   synthetic_obstacle_lateral_offset_scale: 0.18
   obstacle_clearance_margin_m: 0.03

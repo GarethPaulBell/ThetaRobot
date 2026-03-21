@@ -65,10 +65,15 @@ class BenchmarkSmokeTests(unittest.TestCase):
             ["scene_base", "cluttered_lane", "asymmetric_lane", "stress"],
         )
         self.assertEqual(summary_payload["scene_coverage_summary"]["max_tasks_per_scene"], 4)
+        self.assertTrue(summary_payload["scene_coverage_summary"]["generalized_geometry_configured"])
         self.assertGreaterEqual(summary_payload["scene_coverage_summary"]["winner_scene_count"], 2)
         self.assertGreaterEqual(
             summary_payload["scene_coverage_summary"]["winner_coordination_scene_count"],
             2,
+        )
+        self.assertGreaterEqual(
+            summary_payload["scene_coverage_summary"]["winner_generalized_scene_task_fraction"],
+            0.25,
         )
         self.assertIn("winner_scene_detour_task_fraction", summary_payload["scene_coverage_summary"])
         self.assertIn("winner_scene_obstacle_pressure_mean", summary_payload["scene_coverage_summary"])
@@ -91,8 +96,13 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertFalse(summary_payload["simulation_bridge_summary"]["full_simulation_ready"])
         self.assertTrue(summary_payload["simulation_bridge_summary"]["obstacle_aware_planning_active"])
         self.assertTrue(summary_payload["simulation_bridge_summary"]["execution_uncertainty_active"])
-        self.assertIn(
+        self.assertTrue(summary_payload["simulation_bridge_summary"]["generalized_scene_geometry_active"])
+        self.assertNotIn(
             "no arbitrary scene-mesh collision geometry",
+            summary_payload["simulation_bridge_summary"]["not_full_simulation_reasons"],
+        )
+        self.assertIn(
+            "no globally optimal replanning-grade trajectory optimization",
             summary_payload["simulation_bridge_summary"]["not_full_simulation_reasons"],
         )
         self.assertIn("winner_architecture_pareto_score", summary_payload["architecture_summary"])
@@ -114,6 +124,7 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("trajectory_planner_iteration_count", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("trajectory_planned_scene_count", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("trajectory_scene_obstacle_task_count", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("trajectory_scene_generalized_geometry_task_count", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("trajectory_scene_detour_task_count", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("trajectory_scene_obstacle_pressure_mean", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("trajectory_refinement_task_count", summary_payload["global_leaderboard"][0]["metrics"])

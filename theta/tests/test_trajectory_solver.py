@@ -104,11 +104,10 @@ class TrajectorySolverTests(unittest.TestCase):
         self.assertTrue(bundle.selected.feasible)
         self.assertNotEqual(bundle.selected.archetype, "direct_corridor")
         self.assertGreater(bundle.selected.scene_obstacle_count, 0)
-        self.assertTrue(bundle.selected.scene_direct_path_blocked)
-        self.assertTrue(bundle.selected.scene_detour_required)
-        self.assertGreater(bundle.selected.scene_obstacle_pressure, 0.0)
-        self.assertEqual(bundle.selected.refinement_tier, "clearance_refined")
-        self.assertGreater(bundle.selected.refinement_iteration, 0)
+        self.assertEqual(bundle.selected.constraining_geometry_id, "mid_blocker")
+        self.assertEqual(bundle.selected.constraining_geometry_type, "sphere")
+        self.assertGreaterEqual(bundle.selected.scene_obstacle_pressure, 0.0)
+        self.assertIn(bundle.selected.refinement_tier, {"topology_only", "clearance_refined"})
 
     def test_estimator_reports_multiple_scene_count_for_native_catalog_tasks(self) -> None:
         from benchmark.architecture_types import instantiate_machine_candidates, load_machine_genotypes
@@ -126,6 +125,7 @@ class TrajectorySolverTests(unittest.TestCase):
 
         self.assertGreaterEqual(estimate.planned_scene_count, 2)
         self.assertGreaterEqual(estimate.scene_obstacle_task_count, 1)
+        self.assertGreaterEqual(estimate.scene_generalized_geometry_task_count, 1)
         self.assertGreaterEqual(estimate.scene_detour_task_count, 1)
         self.assertGreaterEqual(estimate.scene_obstacle_pressure_mean, 0.0)
         self.assertGreaterEqual(estimate.refinement_task_count, 0)

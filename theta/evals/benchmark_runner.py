@@ -540,6 +540,8 @@ def _validate_task_model(task_model: dict[str, Any]) -> None:
                 "scene_variant_count",
                 "benchmark_scene_presets",
                 "max_tasks_per_scene",
+                "generalized_geometry_active",
+                "supported_geometry_types",
                 "synthetic_obstacle_radius_scale",
                 "synthetic_obstacle_lateral_offset_scale",
                 "obstacle_clearance_margin_m",
@@ -1162,14 +1164,17 @@ def _scene_coverage_summary(global_leaderboard: list[dict[str, Any]], task_model
             "configured_scene_variant_count": int(scene_cfg.get("scene_variant_count", 0)),
             "configured_scene_presets": list(scene_cfg.get("benchmark_scene_presets", [])),
             "max_tasks_per_scene": int(scene_cfg.get("max_tasks_per_scene", 0)),
+            "generalized_geometry_configured": bool(scene_cfg.get("generalized_geometry_active", False)),
             "winner_scene_count": 0,
             "winner_coordination_scene_count": 0,
+            "winner_generalized_scene_task_fraction": 0.0,
             "winner_scene_detour_task_fraction": 0.0,
             "winner_scene_obstacle_pressure_mean": 0.0,
             "winner_refinement_task_fraction": 0.0,
             "winner_refinement_selected_tier": "topology_only",
             "top10_scene_count_mean": 0.0,
             "top10_coordination_scene_count_mean": 0.0,
+            "top10_generalized_scene_task_fraction_mean": 0.0,
             "top10_scene_detour_task_fraction_mean": 0.0,
             "top10_scene_obstacle_pressure_mean": 0.0,
             "top10_refinement_task_fraction_mean": 0.0,
@@ -1187,6 +1192,11 @@ def _scene_coverage_summary(global_leaderboard: list[dict[str, Any]], task_model
         / max(1, int(row["metrics"].get("trajectory_planned_task_count", 0)))
         for row in top_rows
     ]
+    generalized_task_fractions = [
+        float(row["metrics"].get("trajectory_scene_generalized_geometry_task_count", 0))
+        / max(1, int(row["metrics"].get("trajectory_planned_task_count", 0)))
+        for row in top_rows
+    ]
     obstacle_pressures = [float(row["metrics"].get("trajectory_scene_obstacle_pressure_mean", 0.0)) for row in top_rows]
     winner_metrics = global_leaderboard[0]["metrics"]
     return {
@@ -1194,8 +1204,14 @@ def _scene_coverage_summary(global_leaderboard: list[dict[str, Any]], task_model
         "configured_scene_variant_count": int(scene_cfg.get("scene_variant_count", 0)),
         "configured_scene_presets": [str(item) for item in scene_cfg.get("benchmark_scene_presets", [])],
         "max_tasks_per_scene": int(scene_cfg.get("max_tasks_per_scene", 0)),
+        "generalized_geometry_configured": bool(scene_cfg.get("generalized_geometry_active", False)),
         "winner_scene_count": int(winner_metrics.get("trajectory_planned_scene_count", 0)),
         "winner_coordination_scene_count": int(winner_metrics.get("coordination_evaluated_scene_count", 0)),
+        "winner_generalized_scene_task_fraction": round(
+            float(winner_metrics.get("trajectory_scene_generalized_geometry_task_count", 0))
+            / max(1, int(winner_metrics.get("trajectory_planned_task_count", 0))),
+            6,
+        ),
         "winner_scene_detour_task_fraction": round(
             float(winner_metrics.get("trajectory_scene_detour_task_count", 0))
             / max(1, int(winner_metrics.get("trajectory_planned_task_count", 0))),
@@ -1215,6 +1231,7 @@ def _scene_coverage_summary(global_leaderboard: list[dict[str, Any]], task_model
         ),
         "top10_scene_count_mean": round(sum(scene_counts) / len(scene_counts), 6),
         "top10_coordination_scene_count_mean": round(sum(coordination_scene_counts) / len(coordination_scene_counts), 6),
+        "top10_generalized_scene_task_fraction_mean": round(sum(generalized_task_fractions) / len(generalized_task_fractions), 6),
         "top10_scene_detour_task_fraction_mean": round(sum(detour_task_fractions) / len(detour_task_fractions), 6),
         "top10_scene_obstacle_pressure_mean": round(sum(obstacle_pressures) / len(obstacle_pressures), 6),
         "top10_refinement_task_fraction_mean": round(sum(refinement_task_fractions) / len(refinement_task_fractions), 6),
@@ -1300,7 +1317,16 @@ def _simulation_bridge_summary(
     bridge_cfg = task_model.get("simulation_bridge", {})
     native_feasibility_cfg = task_model.get("native_feasibility", {})
     planner_cfg = task_model.get("native_motion_planner", {})
+    scene_cfg = task_model.get("scene_realism", {})
     top_rows = global_leaderboard[:10]
+    generalized_scene_geometry_observed = any(
+        int(row["metrics"].get("trajectory_scene_generalized_geometry_task_count", 0)) > 0
+        for row in top_rows
+    )
+    effective_reasons = _effective_bridge_blockers(
+        task_model=task_model,
+        observed_generalized_scene_geometry=generalized_scene_geometry_observed,
+    )
     if not top_rows:
         return {
             "mode_label": str(bridge_cfg.get("mode_label", "benchmark_native")),
@@ -1310,8 +1336,9 @@ def _simulation_bridge_summary(
             "planner_iteration_cap": int(planner_cfg.get("iteration_cap", 0)),
             "obstacle_aware_planning_active": bool(bridge_cfg.get("obstacle_aware_planning_active", False)),
             "execution_uncertainty_active": bool(task_model.get("execution_uncertainty", {}).get("enabled", False)),
+            "generalized_scene_geometry_active": bool(scene_cfg.get("generalized_geometry_active", False)),
             "full_simulation_ready": bool(bridge_cfg.get("full_simulation_ready", False)),
-            "not_full_simulation_reasons": list(bridge_cfg.get("not_full_simulation_reasons", [])),
+            "not_full_simulation_reasons": effective_reasons,
             "candidate_runtime_per_task_s_top10_mean": 0.0,
             "candidate_runtime_per_scene_s_top10_mean": 0.0,
             "native_mode_fraction_top10": 0.0,
@@ -1334,13 +1361,31 @@ def _simulation_bridge_summary(
         "planner_iteration_cap": int(planner_cfg.get("iteration_cap", 0)),
         "obstacle_aware_planning_active": bool(bridge_cfg.get("obstacle_aware_planning_active", False)),
         "execution_uncertainty_active": bool(task_model.get("execution_uncertainty", {}).get("enabled", False)),
+        "generalized_scene_geometry_active": bool(scene_cfg.get("generalized_geometry_active", False))
+        and generalized_scene_geometry_observed,
         "full_simulation_ready": bool(bridge_cfg.get("full_simulation_ready", False)),
-        "not_full_simulation_reasons": [str(item) for item in bridge_cfg.get("not_full_simulation_reasons", [])],
+        "not_full_simulation_reasons": effective_reasons,
         "candidate_runtime_per_task_s_top10_mean": round(sum(per_task) / len(per_task), 6),
         "candidate_runtime_per_scene_s_top10_mean": round(sum(per_scene) / len(per_scene), 6),
         "native_mode_fraction_top10": round(native_mode_fraction, 6),
         "benchmark_runtime_s": round(float(production_benchmark_summary.get("benchmark_runtime_s", 0.0)), 6),
     }
+
+
+def _effective_bridge_blockers(
+    *,
+    task_model: dict[str, Any],
+    observed_generalized_scene_geometry: bool,
+) -> list[str]:
+    bridge_cfg = task_model.get("simulation_bridge", {})
+    reasons = [str(item) for item in bridge_cfg.get("not_full_simulation_reasons", [])]
+    if bool(task_model.get("scene_realism", {}).get("generalized_geometry_active", False)) and observed_generalized_scene_geometry:
+        reasons = [
+            reason
+            for reason in reasons
+            if "scene-mesh collision geometry" not in reason and "scene geometry" not in reason
+        ]
+    return reasons
 
 
 def _production_benchmark_summary(
@@ -1377,10 +1422,13 @@ def _production_benchmark_summary(
     ]
     native_count = sum(1 for row in global_leaderboard if str(row["metrics"].get("evaluation_mode", "")) == "native_mode")
     surrogate_fraction = _surrogate_fraction_summary(scoring)
-    omitted_realism_terms = [
-        "full obstacle-aware continuous collision geometry against arbitrary scene meshes",
-        "globally optimal trajectory optimization with jerk-limited control and replanning",
-    ]
+    omitted_realism_terms: list[str] = []
+    if not any(
+        int(row["metrics"].get("trajectory_scene_generalized_geometry_task_count", 0)) > 0
+        for row in global_leaderboard
+    ):
+        omitted_realism_terms.append("generalized multi-primitive scene geometry in the authoritative path")
+    omitted_realism_terms.append("globally optimal trajectory optimization with jerk-limited control and replanning")
     return {
         "candidate_runtime_budget_s": round(candidate_budget, 6),
         "benchmark_runtime_budget_s": round(benchmark_budget, 6),

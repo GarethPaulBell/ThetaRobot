@@ -240,9 +240,13 @@ def write_markdown_report(
         lines.append(f"- configured_scene_variant_count: `{scene_coverage_summary.get('configured_scene_variant_count')}`")
         lines.append(f"- configured_scene_presets: `{scene_coverage_summary.get('configured_scene_presets')}`")
         lines.append(f"- max_tasks_per_scene: `{scene_coverage_summary.get('max_tasks_per_scene')}`")
+        lines.append(f"- generalized_geometry_configured: `{scene_coverage_summary.get('generalized_geometry_configured')}`")
         lines.append(f"- winner_scene_count: `{scene_coverage_summary.get('winner_scene_count')}`")
         lines.append(
             f"- winner_coordination_scene_count: `{scene_coverage_summary.get('winner_coordination_scene_count')}`"
+        )
+        lines.append(
+            f"- winner_generalized_scene_task_fraction: `{scene_coverage_summary.get('winner_generalized_scene_task_fraction')}`"
         )
         lines.append(
             f"- winner_scene_detour_task_fraction: `{scene_coverage_summary.get('winner_scene_detour_task_fraction')}`"
@@ -259,6 +263,9 @@ def write_markdown_report(
         lines.append(f"- top10_scene_count_mean: `{scene_coverage_summary.get('top10_scene_count_mean')}`")
         lines.append(
             f"- top10_coordination_scene_count_mean: `{scene_coverage_summary.get('top10_coordination_scene_count_mean')}`"
+        )
+        lines.append(
+            f"- top10_generalized_scene_task_fraction_mean: `{scene_coverage_summary.get('top10_generalized_scene_task_fraction_mean')}`"
         )
         lines.append(
             f"- top10_scene_detour_task_fraction_mean: `{scene_coverage_summary.get('top10_scene_detour_task_fraction_mean')}`"
@@ -320,6 +327,9 @@ def write_markdown_report(
         )
         lines.append(
             f"- execution_uncertainty_active: `{simulation_bridge_summary.get('execution_uncertainty_active')}`"
+        )
+        lines.append(
+            f"- generalized_scene_geometry_active: `{simulation_bridge_summary.get('generalized_scene_geometry_active')}`"
         )
         lines.append(f"- full_simulation_ready: `{simulation_bridge_summary.get('full_simulation_ready')}`")
         lines.append(

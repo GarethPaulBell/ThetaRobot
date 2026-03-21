@@ -180,6 +180,7 @@ def evaluate_seed(
                 "trajectory_planned_task_count": traj.planned_task_count,
                 "trajectory_planned_scene_count": traj.planned_scene_count,
                 "trajectory_scene_obstacle_task_count": traj.scene_obstacle_task_count,
+                "trajectory_scene_generalized_geometry_task_count": traj.scene_generalized_geometry_task_count,
                 "trajectory_scene_detour_task_count": traj.scene_detour_task_count,
                 "trajectory_scene_obstacle_pressure_mean": traj.scene_obstacle_pressure_mean,
                 "trajectory_scene_direct_path_blocked_fraction": traj.scene_direct_path_blocked_fraction,

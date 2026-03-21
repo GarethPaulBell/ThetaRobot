@@ -36,6 +36,7 @@ class NativeTrajectoryPlan:
     calibration_factor: float
     clearance_margin: float
     scene_obstacle_count: int
+    scene_generalized_geometry_count: int
     scene_direct_path_blocked: bool
     scene_detour_required: bool
     scene_obstacle_pressure: float
@@ -92,6 +93,7 @@ class _PathTopology:
 @dataclass(frozen=True)
 class _ScenePathContext:
     obstacle_count: int
+    generalized_geometry_count: int
     direct_path_clearance_margin: float
     direct_path_blocked: bool
     obstacle_pressure: float
@@ -649,6 +651,7 @@ def _evaluate_topology(
             calibration_factor=1.0,
             clearance_margin=round(min(topology.clearance_margin, scene_clearance.margin_m), 6),
             scene_obstacle_count=int(scene_context.obstacle_count),
+            scene_generalized_geometry_count=int(scene_context.generalized_geometry_count),
             scene_direct_path_blocked=bool(scene_context.direct_path_blocked),
             scene_detour_required=bool(
                 topology.archetype != "direct_corridor"
@@ -703,6 +706,7 @@ def _failed_plan(
         calibration_factor=1.0,
         clearance_margin=topology.clearance_margin,
         scene_obstacle_count=int(scene_context.obstacle_count),
+        scene_generalized_geometry_count=int(scene_context.generalized_geometry_count),
         scene_direct_path_blocked=bool(scene_context.direct_path_blocked),
         scene_detour_required=bool(
             topology.archetype != "direct_corridor"
@@ -754,6 +758,7 @@ def _scene_path_context(
     preferred_arc_mid_y = 0.5 * (0.5 * (float(pick[1]) + float(place[1])) + preferred_shell_y)
     return _ScenePathContext(
         obstacle_count=len(tuple(getattr(constraints, "obstacles", ()))),
+        generalized_geometry_count=int(getattr(constraints, "generalized_object_count", 0)),
         direct_path_clearance_margin=round(float(direct_clearance.margin_m), 6),
         direct_path_blocked=bool(
             direct_clearance.margin_m < max(0.01, float(getattr(constraints, "clearance_margin_m", 0.02)))
