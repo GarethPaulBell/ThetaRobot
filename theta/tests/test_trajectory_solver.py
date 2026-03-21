@@ -179,6 +179,61 @@ class TrajectorySolverTests(unittest.TestCase):
         self.assertEqual(bundle.selected.constraining_geometry_type, "box")
         self.assertIn(bundle.selected.refinement_tier, {"topology_only", "clearance_refined"})
 
+    def test_replan_solver_emits_local_optimization_plan(self) -> None:
+        from benchmark.architecture_types import instantiate_candidate_machine_runtime
+        from theta_core.runtime_types import TaskInstance
+        from theta_core.trajectory_solver import plan_machine_task_trajectory, replan_machine_task_trajectory
+
+        candidate = {
+            "candidate_id": "test_candidate",
+            "genotype_id": "gantry_dense_heads",
+            "family": "gantry_multi_head",
+            "runtime_contract": "native_machine_runtime_v1",
+            "machine_genotype": yaml.safe_load(
+                (REPO_ROOT / "benchmark" / "genotypes" / "gantry_dense_heads.yaml").read_text(encoding="utf-8")
+            )["machine"],
+        }
+        task_model = yaml.safe_load((REPO_ROOT / "benchmark" / "task_model.yaml").read_text(encoding="utf-8"))
+        runtime = instantiate_candidate_machine_runtime(candidate)
+        task = TaskInstance(
+            task_id="optimization_task",
+            pick_point=(0.18, 0.18, 0.14),
+            place_point=(1.12, 0.78, 0.14),
+            scene_id="scene_obstacle",
+            scene_obstacles=(
+                {
+                    "id": "mid_blocker",
+                    "type": "sphere",
+                    "center": [0.7, 0.46, 0.16],
+                    "radius_m": 0.18,
+                },
+            ),
+            object_mass_kg=0.225,
+            object_diameter_m=0.085,
+        )
+
+        nominal = plan_machine_task_trajectory(runtime, task, task_model).selected
+        self.assertIsNotNone(nominal)
+        assert nominal is not None
+        replanned = replan_machine_task_trajectory(
+            runtime,
+            task,
+            task_model,
+            nominal,
+            avoid_polylines=(
+                ((0.18, 0.22, 0.14), (0.66, 0.48, 0.14), (1.12, 0.82, 0.14)),
+            ),
+            trigger="occupancy_conflict",
+        ).selected
+
+        self.assertIsNotNone(replanned)
+        assert replanned is not None
+        self.assertTrue(replanned.feasible)
+        self.assertEqual(replanned.optimization_tier, "local_optimization")
+        self.assertGreater(replanned.optimization_iteration, 0)
+        self.assertEqual(replanned.optimization_trigger, "occupancy_conflict")
+        self.assertGreater(abs(replanned.clearance_margin - nominal.clearance_margin), 1e-6)
+
 
 if __name__ == "__main__":
     unittest.main()

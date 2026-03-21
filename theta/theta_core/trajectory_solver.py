@@ -62,6 +62,10 @@ class NativeTrajectoryPlan:
     topology_rank: int
     dynamic_infeasible_reason: str
     segments: tuple[TrajectorySegment, ...]
+    optimization_tier: str = "none"
+    optimized_from_archetype: str = ""
+    optimization_iteration: int = 0
+    optimization_trigger: str = "none"
 
 
 @dataclass(frozen=True)
@@ -88,6 +92,10 @@ class _PathTopology:
     blocked_release_risk: float
     packaging_violation_risk: float
     topology_rank: int
+    optimization_tier: str = "none"
+    optimized_from_archetype: str = ""
+    optimization_iteration: int = 0
+    optimization_trigger: str = "none"
 
 
 @dataclass(frozen=True)
@@ -157,11 +165,86 @@ def plan_machine_task_trajectory(
     )
 
 
+def replan_machine_task_trajectory(
+    machine: MachineRuntime,
+    task: TaskInstance,
+    task_model: dict[str, Any],
+    nominal_plan: NativeTrajectoryPlan,
+    *,
+    avoid_polylines: tuple[tuple[Vector3, ...], ...] = tuple(),
+    trigger: str = "execution_recovery",
+    reachability: Any | None = None,
+) -> NativeTrajectoryPlanBundle:
+    """Run a bounded local optimization pass around an already-selected path."""
+
+    settings = _planner_settings(machine, task_model)
+    if not bool(settings["replanning_enabled"]):
+        return NativeTrajectoryPlanBundle(
+            task_id=task.task_id,
+            planner_mode="task_native",
+            selected=None,
+            candidates=tuple(),
+            enabled_archetypes=(str(getattr(nominal_plan, "archetype", "direct_corridor")),),
+        )
+
+    constraints = build_simulation_constraints(machine, task, settings["task_model"])
+    scene_context = _scene_path_context(machine, task, constraints)
+    topologies = _generate_replanned_topologies(
+        machine=machine,
+        task=task,
+        settings=settings,
+        scene_context=scene_context,
+        nominal_plan=nominal_plan,
+        avoid_polylines=avoid_polylines,
+        trigger=trigger,
+    )
+    candidates: list[NativeTrajectoryPlan] = []
+    for topology in topologies[: int(settings["replanning_iteration_cap"])]:
+        for speed_scale in settings["speed_scales"]:
+            candidates.append(
+                _evaluate_topology(
+                    machine=machine,
+                    task=task,
+                    topology=topology,
+                    speed_scale=float(speed_scale),
+                    settings=settings,
+                    constraints=constraints,
+                    scene_context=scene_context,
+                    reachability=reachability,
+                )
+            )
+
+    feasible = [
+        candidate
+        for candidate in candidates
+        if candidate.feasible and _material_replan_gain(candidate, nominal_plan, settings)
+    ]
+    selected = min(
+        feasible,
+        key=lambda plan: (
+            float(plan.objective_cost),
+            -float(plan.clearance_margin),
+            int(plan.optimization_iteration),
+            float(plan.total_time_s),
+        ),
+    ) if feasible else None
+    return NativeTrajectoryPlanBundle(
+        task_id=task.task_id,
+        planner_mode="task_native",
+        selected=selected,
+        candidates=tuple(candidates),
+        enabled_archetypes=(str(getattr(nominal_plan, "archetype", "direct_corridor")),),
+    )
+
+
 def _planner_settings(machine: MachineRuntime, task_model: dict[str, Any]) -> dict[str, Any]:
     motion_settings = motion_archetype_settings(task_model)
     planner_cfg = task_model.get("native_motion_planner", {})
     if not isinstance(planner_cfg, dict):
         planner_cfg = {}
+    replanning_cfg = task_model.get("replanning_optimization", {})
+    if not isinstance(replanning_cfg, dict):
+        replanning_cfg = {}
     kinodynamic_cfg = task_model.get("kinodynamic_optimization", {})
     if not isinstance(kinodynamic_cfg, dict):
         kinodynamic_cfg = {}
@@ -217,6 +300,16 @@ def _planner_settings(machine: MachineRuntime, task_model: dict[str, Any]) -> di
         "traction_mu": float(primary.state.traction_mu),
         "normal_force_n": max(estimated_normal_force, abs(float(primary.state.normal_force[2]))),
         "dynamic_limits": dynamic_limits,
+        "replanning_enabled": bool(replanning_cfg.get("enabled", False)),
+        "replanning_iteration_cap": max(1, int(replanning_cfg.get("iteration_cap", 6))),
+        "replanning_lateral_shift_scales": tuple(
+            max(0.8, float(item))
+            for item in replanning_cfg.get("lateral_shift_scales", [1.0, 1.4, 1.8])
+        ),
+        "replanning_vertical_lift_step_m": float(replanning_cfg.get("vertical_lift_step_m", 0.05)),
+        "replanning_min_clearance_gain_m": float(replanning_cfg.get("min_clearance_gain_m", 0.015)),
+        "replanning_min_waypoint_shift_m": float(replanning_cfg.get("min_waypoint_shift_m", 0.04)),
+        "replanning_max_objective_cost_scale": float(replanning_cfg.get("max_objective_cost_scale", 1.3)),
     }
 
 
@@ -503,6 +596,94 @@ def _refined_topologies(
     return tuple(refined)
 
 
+def _generate_replanned_topologies(
+    *,
+    machine: MachineRuntime,
+    task: TaskInstance,
+    settings: dict[str, Any],
+    scene_context: _ScenePathContext,
+    nominal_plan: NativeTrajectoryPlan,
+    avoid_polylines: tuple[tuple[Vector3, ...], ...],
+    trigger: str,
+) -> tuple[_PathTopology, ...]:
+    base_points = _plan_polyline(nominal_plan, task)
+    if len(base_points) < 2:
+        return tuple()
+    seeded_points = _seed_replanning_points(base_points)
+    workspace = machine.workspace
+    obstacle_bias = _avoidance_bias_point(seeded_points, avoid_polylines)
+    midpoint = seeded_points[min(len(seeded_points) - 1, len(seeded_points) // 2)]
+    direction = _segment_direction(seeded_points[0], seeded_points[-1])
+    lateral_normal = _unit((-float(direction[1]), float(direction[0]), 0.0))
+    if _norm(lateral_normal) <= 1e-9:
+        lateral_normal = (0.0, 1.0, 0.0)
+    obstacle_side = 1.0
+    if obstacle_bias is not None:
+        reference = (
+            float(midpoint[0]) - float(obstacle_bias[0]),
+            float(midpoint[1]) - float(obstacle_bias[1]),
+            0.0,
+        )
+        if _dot(reference, lateral_normal) < 0.0:
+            obstacle_side = -1.0
+
+    topologies: list[_PathTopology] = []
+    for iteration_idx, shift_scale in enumerate(settings["replanning_lateral_shift_scales"], start=1):
+        lateral_shift_m = max(
+            0.04,
+            shift_scale * max(float(task.object_diameter_m), 0.5 * float(settings["replanning_min_waypoint_shift_m"])),
+        )
+        lift_step_m = iteration_idx * float(settings["replanning_vertical_lift_step_m"])
+        for sign in (obstacle_side, -obstacle_side):
+            shifted_points = [seeded_points[0]]
+            for point_idx, point in enumerate(seeded_points[1:-1], start=1):
+                weight = 1.0 - abs((2.0 * point_idx / max(2, len(seeded_points) - 1)) - 1.0)
+                lateral = _scale(lateral_normal, sign * lateral_shift_m * max(0.35, weight))
+                lifted = (0.0, 0.0, lift_step_m * max(0.6, weight))
+                shifted_points.append(_clamp_waypoint(_add3(_add3(point, lateral), lifted), workspace))
+            shifted_points.append(seeded_points[-1])
+            topology = _PathTopology(
+                archetype=str(nominal_plan.archetype),
+                waypoints=tuple(shifted_points),
+                refinement_tier=str(getattr(nominal_plan, "refinement_tier", "topology_only")),
+                refined_from_archetype=str(getattr(nominal_plan, "refined_from_archetype", nominal_plan.archetype)),
+                refinement_iteration=int(getattr(nominal_plan, "refinement_iteration", 0)),
+                clearance_margin=round(
+                    float(getattr(nominal_plan, "clearance_margin", 0.0))
+                    + float(settings["replanning_min_clearance_gain_m"]) * iteration_idx,
+                    6,
+                ),
+                conflict_exposure=round(max(0.02, 0.75 * float(getattr(nominal_plan, "conflict_exposure", 0.2))), 6),
+                shared_volume_exposure=round(
+                    max(0.04, 0.78 * float(getattr(nominal_plan, "shared_volume_exposure", 0.2))),
+                    6,
+                ),
+                local_zone_exposure=round(
+                    max(0.08, 0.88 * float(getattr(nominal_plan, "local_zone_exposure", 0.2))),
+                    6,
+                ),
+                reentry_cost=round(
+                    max(0.01, 0.72 * float(getattr(nominal_plan, "reentry_cost", 0.05))),
+                    6,
+                ),
+                blocked_release_risk=round(
+                    max(0.02, 0.7 * float(getattr(nominal_plan, "blocked_release_risk", 0.08))),
+                    6,
+                ),
+                packaging_violation_risk=round(
+                    max(0.0, 0.75 * float(getattr(nominal_plan, "packaging_violation_risk", 0.05))),
+                    6,
+                ),
+                topology_rank=int(getattr(nominal_plan, "topology_rank", 0)),
+                optimization_tier="local_optimization",
+                optimized_from_archetype=str(getattr(nominal_plan, "archetype", "direct_corridor")),
+                optimization_iteration=iteration_idx,
+                optimization_trigger=str(trigger),
+            )
+            topologies.append(topology)
+    return tuple(topologies)
+
+
 def _evaluate_topology(
     *,
     machine: MachineRuntime,
@@ -631,6 +812,7 @@ def _evaluate_topology(
             + float(settings["weights"]["strain_penalty"]) * strain_penalty
             + 6.0 * scene_clearance_penalty
             + 0.12 * float(topology.refinement_iteration)
+            + 0.08 * float(topology.optimization_iteration)
         )
         energy_proxy = (
             path_length_m * (0.92 + 0.08 * float(speed_scale))
@@ -680,6 +862,10 @@ def _evaluate_topology(
             topology_rank=topology.topology_rank,
             dynamic_infeasible_reason="",
             segments=tuple(segments),
+            optimization_tier=str(topology.optimization_tier),
+            optimized_from_archetype=str(topology.optimized_from_archetype),
+            optimization_iteration=int(topology.optimization_iteration),
+            optimization_trigger=str(topology.optimization_trigger),
         )
     except DynamicallyInfeasible as exc:
         return _failed_plan(topology, task.task_id, speed_scale, str(exc), scene_context)
@@ -735,6 +921,10 @@ def _failed_plan(
         topology_rank=topology.topology_rank,
         dynamic_infeasible_reason=reason,
         segments=tuple(),
+        optimization_tier=str(topology.optimization_tier),
+        optimized_from_archetype=str(topology.optimized_from_archetype),
+        optimization_iteration=int(topology.optimization_iteration),
+        optimization_trigger=str(topology.optimization_trigger),
     )
 
 
@@ -892,6 +1082,92 @@ def _boundary_risk(workspace: Any, waypoints: tuple[Vector3, ...], margin: float
         for point in waypoints
     )
     return round(_clamp((margin - min_dist) / max(0.02, margin), 0.0, 1.0), 6)
+
+
+def _material_replan_gain(
+    candidate: NativeTrajectoryPlan,
+    nominal_plan: NativeTrajectoryPlan,
+    settings: dict[str, Any],
+) -> bool:
+    clearance_gain = float(candidate.clearance_margin) - float(getattr(nominal_plan, "clearance_margin", 0.0))
+    objective_scale = float(candidate.objective_cost) / max(1e-6, float(getattr(nominal_plan, "objective_cost", 1.0)))
+    polyline_shift = _polyline_delta_magnitude(_plan_polyline(candidate, None), _plan_polyline(nominal_plan, None))
+    return (
+        polyline_shift >= float(settings["replanning_min_waypoint_shift_m"])
+        and (
+            clearance_gain >= float(settings["replanning_min_clearance_gain_m"])
+            or objective_scale <= float(settings["replanning_max_objective_cost_scale"])
+        )
+    )
+
+
+def _plan_polyline(plan: NativeTrajectoryPlan, task: TaskInstance | None) -> tuple[Vector3, ...]:
+    if getattr(plan, "segments", ()):
+        points: list[Vector3] = []
+        for segment in getattr(plan, "segments", ()):
+            for point in getattr(segment, "waypoints", ()):
+                point_tuple = tuple(float(value) for value in point)
+                if not points or point_tuple != points[-1]:
+                    points.append(point_tuple)
+        if points:
+            return tuple(points)
+    if task is not None:
+        return (tuple(float(value) for value in task.pick_point), tuple(float(value) for value in task.place_point))
+    return tuple()
+
+
+def _seed_replanning_points(points: tuple[Vector3, ...]) -> tuple[Vector3, ...]:
+    if len(points) >= 3:
+        return points
+    start, end = points[0], points[-1]
+    midpoint = (
+        0.5 * (float(start[0]) + float(end[0])),
+        0.5 * (float(start[1]) + float(end[1])),
+        0.5 * (float(start[2]) + float(end[2])),
+    )
+    return (start, midpoint, end)
+
+
+def _avoidance_bias_point(
+    current_polyline: tuple[Vector3, ...],
+    avoid_polylines: tuple[tuple[Vector3, ...], ...],
+) -> Vector3 | None:
+    samples = [
+        tuple(float(value) for value in polyline[min(len(polyline) - 1, len(polyline) // 2)])
+        for polyline in avoid_polylines
+        if len(polyline) >= 2
+    ]
+    if not samples:
+        return None
+    return (
+        sum(point[0] for point in samples) / len(samples),
+        sum(point[1] for point in samples) / len(samples),
+        sum(point[2] for point in samples) / len(samples),
+    )
+
+
+def _clamp_waypoint(point: Vector3, workspace: Any) -> Vector3:
+    return (
+        _clamp(float(point[0]), float(workspace.bounds_min[0]), float(workspace.bounds_max[0])),
+        _clamp(float(point[1]), float(workspace.bounds_min[1]), float(workspace.bounds_max[1])),
+        _clamp(float(point[2]), float(workspace.bounds_min[2]), float(workspace.bounds_max[2])),
+    )
+
+
+def _add3(a: Vector3, b: Vector3) -> Vector3:
+    return (float(a[0]) + float(b[0]), float(a[1]) + float(b[1]), float(a[2]) + float(b[2]))
+
+
+def _polyline_delta_magnitude(left: tuple[Vector3, ...], right: tuple[Vector3, ...]) -> float:
+    if not left or not right:
+        return 0.0
+    sample_count = max(len(left), len(right))
+    total = 0.0
+    for idx in range(sample_count):
+        a = left[min(len(left) - 1, idx)]
+        b = right[min(len(right) - 1, idx)]
+        total += _distance3(a, b)
+    return total / max(1, sample_count)
 
 
 def _segment_lengths(waypoints: tuple[Vector3, ...]) -> list[float]:

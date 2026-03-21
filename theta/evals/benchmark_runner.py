@@ -494,6 +494,22 @@ def _validate_task_model(task_model: dict[str, Any]) -> None:
             ],
             "task_model.native_motion_planner",
         )
+    replanning_optimization = task_model.get("replanning_optimization")
+    if replanning_optimization is not None:
+        _require_fields(
+            replanning_optimization,
+            [
+                "enabled",
+                "occupancy_aware_active",
+                "iteration_cap",
+                "lateral_shift_scales",
+                "vertical_lift_step_m",
+                "min_clearance_gain_m",
+                "min_waypoint_shift_m",
+                "max_objective_cost_scale",
+            ],
+            "task_model.replanning_optimization",
+        )
     execution_uncertainty = task_model.get("execution_uncertainty")
     if execution_uncertainty is not None:
         _require_fields(
@@ -1250,12 +1266,15 @@ def _execution_uncertainty_summary(
             "winner_execution_recovery_event_fraction": 0.0,
             "winner_execution_replan_event_fraction": 0.0,
             "winner_execution_failure_event_fraction": 0.0,
+            "winner_replanning_optimization_event_fraction": 0.0,
+            "winner_replanning_optimization_selected_tier": "none",
             "winner_execution_state_error_mean_m": 0.0,
             "winner_execution_latency_mean_s": 0.0,
             "top10_execution_perturbed_task_fraction_mean": 0.0,
             "top10_execution_recovery_event_fraction_mean": 0.0,
             "top10_execution_replan_event_fraction_mean": 0.0,
             "top10_execution_failure_event_fraction_mean": 0.0,
+            "top10_replanning_optimization_event_fraction_mean": 0.0,
         }
     top_rows = global_leaderboard[:10]
     winner_metrics = global_leaderboard[0]["metrics"]
@@ -1276,6 +1295,13 @@ def _execution_uncertainty_summary(
         "winner_execution_failure_event_fraction": round(
             float(winner_metrics.get("coordination_execution_failure_event_fraction", 0.0)),
             6,
+        ),
+        "winner_replanning_optimization_event_fraction": round(
+            float(winner_metrics.get("coordination_replanning_optimization_event_fraction", 0.0)),
+            6,
+        ),
+        "winner_replanning_optimization_selected_tier": str(
+            winner_metrics.get("coordination_replanning_optimization_selected_tier", "none")
         ),
         "winner_execution_state_error_mean_m": round(
             float(winner_metrics.get("coordination_execution_state_error_mean_m", 0.0)),
@@ -1305,6 +1331,11 @@ def _execution_uncertainty_summary(
             / len(top_rows),
             6,
         ),
+        "top10_replanning_optimization_event_fraction_mean": round(
+            sum(float(row["metrics"].get("coordination_replanning_optimization_event_fraction", 0.0)) for row in top_rows)
+            / len(top_rows),
+            6,
+        ),
     }
 
 
@@ -1317,15 +1348,21 @@ def _simulation_bridge_summary(
     bridge_cfg = task_model.get("simulation_bridge", {})
     native_feasibility_cfg = task_model.get("native_feasibility", {})
     planner_cfg = task_model.get("native_motion_planner", {})
+    replanning_cfg = task_model.get("replanning_optimization", {})
     scene_cfg = task_model.get("scene_realism", {})
     top_rows = global_leaderboard[:10]
     generalized_scene_geometry_observed = any(
         int(row["metrics"].get("trajectory_scene_generalized_geometry_task_count", 0)) > 0
         for row in top_rows
     )
+    replanning_optimization_observed = any(
+        int(row["metrics"].get("coordination_replanning_optimization_events", 0)) > 0
+        for row in top_rows
+    )
     effective_reasons = _effective_bridge_blockers(
         task_model=task_model,
         observed_generalized_scene_geometry=generalized_scene_geometry_observed,
+        observed_replanning_optimization=replanning_optimization_observed,
     )
     if not top_rows:
         return {
@@ -1337,7 +1374,8 @@ def _simulation_bridge_summary(
             "obstacle_aware_planning_active": bool(bridge_cfg.get("obstacle_aware_planning_active", False)),
             "execution_uncertainty_active": bool(task_model.get("execution_uncertainty", {}).get("enabled", False)),
             "generalized_scene_geometry_active": bool(scene_cfg.get("generalized_geometry_active", False)),
-            "full_simulation_ready": bool(bridge_cfg.get("full_simulation_ready", False)),
+            "replanning_optimization_active": bool(replanning_cfg.get("enabled", False)),
+            "full_simulation_ready": False,
             "not_full_simulation_reasons": effective_reasons,
             "candidate_runtime_per_task_s_top10_mean": 0.0,
             "candidate_runtime_per_scene_s_top10_mean": 0.0,
@@ -1363,7 +1401,17 @@ def _simulation_bridge_summary(
         "execution_uncertainty_active": bool(task_model.get("execution_uncertainty", {}).get("enabled", False)),
         "generalized_scene_geometry_active": bool(scene_cfg.get("generalized_geometry_active", False))
         and generalized_scene_geometry_observed,
-        "full_simulation_ready": bool(bridge_cfg.get("full_simulation_ready", False)),
+        "replanning_optimization_active": bool(replanning_cfg.get("enabled", False))
+        and replanning_optimization_observed,
+        "full_simulation_ready": bool(
+            bool(scene_cfg.get("generalized_geometry_active", False))
+            and generalized_scene_geometry_observed
+            and bool(replanning_cfg.get("enabled", False))
+            and replanning_optimization_observed
+            and bool(bridge_cfg.get("obstacle_aware_planning_active", False))
+            and bool(task_model.get("execution_uncertainty", {}).get("enabled", False))
+            and not effective_reasons
+        ),
         "not_full_simulation_reasons": effective_reasons,
         "candidate_runtime_per_task_s_top10_mean": round(sum(per_task) / len(per_task), 6),
         "candidate_runtime_per_scene_s_top10_mean": round(sum(per_scene) / len(per_scene), 6),
@@ -1376,6 +1424,7 @@ def _effective_bridge_blockers(
     *,
     task_model: dict[str, Any],
     observed_generalized_scene_geometry: bool,
+    observed_replanning_optimization: bool,
 ) -> list[str]:
     bridge_cfg = task_model.get("simulation_bridge", {})
     reasons = [str(item) for item in bridge_cfg.get("not_full_simulation_reasons", [])]
@@ -1384,6 +1433,12 @@ def _effective_bridge_blockers(
             reason
             for reason in reasons
             if "scene-mesh collision geometry" not in reason and "scene geometry" not in reason
+        ]
+    if bool(task_model.get("replanning_optimization", {}).get("enabled", False)) and observed_replanning_optimization:
+        reasons = [
+            reason
+            for reason in reasons
+            if "replanning-grade trajectory optimization" not in reason and "replanning" not in reason
         ]
     return reasons
 
@@ -1428,7 +1483,11 @@ def _production_benchmark_summary(
         for row in global_leaderboard
     ):
         omitted_realism_terms.append("generalized multi-primitive scene geometry in the authoritative path")
-    omitted_realism_terms.append("globally optimal trajectory optimization with jerk-limited control and replanning")
+    if not any(
+        int(row["metrics"].get("coordination_replanning_optimization_events", 0)) > 0
+        for row in global_leaderboard
+    ):
+        omitted_realism_terms.append("bounded replanning-grade optimization in the authoritative coordination path")
     return {
         "candidate_runtime_budget_s": round(candidate_budget, 6),
         "benchmark_runtime_budget_s": round(benchmark_budget, 6),
@@ -1562,6 +1621,16 @@ def _write_production_debug_exports(
                 execution_failure_payload or {"available": False, "task_count": 0, "tasks": []},
             )
             artifacts["execution_failure_replay"] = str(execution_failure_path)
+            optimization_replay_payload = _optimization_replan_replay_payload(
+                global_leaderboard=global_leaderboard,
+                task_model=task_model,
+                seed=int(winner["candidate"]["seed"]),
+                max_tasks=int(config.get("debug_max_serialized_tasks", 4)),
+            )
+            if optimization_replay_payload is not None:
+                optimization_replay_path = debug_dir / "optimization_replan_replay.json"
+                save_json(optimization_replay_path, optimization_replay_payload)
+                artifacts["optimization_replan_replay"] = str(optimization_replay_path)
 
         if bool(config.get("export_occupancy_conflict_trace", False)):
             trace_payload = _winner_occupancy_trace_payload(
@@ -1687,6 +1756,37 @@ def _refinement_case_replay_payload(
                 "family": candidate["family"],
                 "task_count": len(refined_tasks),
                 "tasks": refined_tasks,
+            }
+    return None
+
+
+def _optimization_replan_replay_payload(
+    *,
+    global_leaderboard: list[dict[str, Any]],
+    task_model: dict[str, Any],
+    seed: int,
+    max_tasks: int,
+) -> dict[str, Any] | None:
+    for row in global_leaderboard:
+        if int(row["metrics"].get("coordination_replanning_optimization_events", 0)) <= 0:
+            continue
+        candidate = row["candidate"]
+        reach = precheck_reachability(candidate, task_model)
+        traj = estimate_trajectory(candidate, task_model, reach)
+        coord = run_coordination_sim(candidate, task_model, traj, seed)
+        tasks = [
+            trace
+            for trace in coord.execution_trace
+            if str(trace.get("executed_plan", {}).get("optimization_tier", "none")) != "none"
+        ]
+        if tasks:
+            return {
+                "candidate_id": candidate["candidate_id"],
+                "genotype_id": candidate.get("genotype_id"),
+                "family": candidate["family"],
+                "seed": int(seed),
+                "task_count": min(max_tasks, len(tasks)),
+                "tasks": list(tasks[:max_tasks]),
             }
     return None
 
@@ -1823,6 +1923,10 @@ def _serialize_selected_plan(plan: Any | None) -> dict[str, Any] | None:
         "refinement_tier": str(getattr(plan, "refinement_tier", "topology_only")),
         "refined_from_archetype": str(getattr(plan, "refined_from_archetype", getattr(plan, "archetype", ""))),
         "refinement_iteration": int(getattr(plan, "refinement_iteration", 0)),
+        "optimization_tier": str(getattr(plan, "optimization_tier", "none")),
+        "optimized_from_archetype": str(getattr(plan, "optimized_from_archetype", getattr(plan, "archetype", ""))),
+        "optimization_iteration": int(getattr(plan, "optimization_iteration", 0)),
+        "optimization_trigger": str(getattr(plan, "optimization_trigger", "none")),
         "shared_volume_exposure": round(float(plan.shared_volume_exposure), 6),
         "local_zone_exposure": round(float(plan.local_zone_exposure), 6),
         "segments": [

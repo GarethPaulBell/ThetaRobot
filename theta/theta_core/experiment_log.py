@@ -296,6 +296,12 @@ def write_markdown_report(
             f"- winner_execution_failure_event_fraction: `{execution_uncertainty_summary.get('winner_execution_failure_event_fraction')}`"
         )
         lines.append(
+            f"- winner_replanning_optimization_event_fraction: `{execution_uncertainty_summary.get('winner_replanning_optimization_event_fraction')}`"
+        )
+        lines.append(
+            f"- winner_replanning_optimization_selected_tier: `{execution_uncertainty_summary.get('winner_replanning_optimization_selected_tier')}`"
+        )
+        lines.append(
             f"- winner_execution_state_error_mean_m: `{execution_uncertainty_summary.get('winner_execution_state_error_mean_m')}`"
         )
         lines.append(
@@ -312,6 +318,9 @@ def write_markdown_report(
         )
         lines.append(
             f"- top10_execution_failure_event_fraction_mean: `{execution_uncertainty_summary.get('top10_execution_failure_event_fraction_mean')}`"
+        )
+        lines.append(
+            f"- top10_replanning_optimization_event_fraction_mean: `{execution_uncertainty_summary.get('top10_replanning_optimization_event_fraction_mean')}`"
         )
         lines.append("")
     if simulation_bridge_summary:
@@ -330,6 +339,9 @@ def write_markdown_report(
         )
         lines.append(
             f"- generalized_scene_geometry_active: `{simulation_bridge_summary.get('generalized_scene_geometry_active')}`"
+        )
+        lines.append(
+            f"- replanning_optimization_active: `{simulation_bridge_summary.get('replanning_optimization_active')}`"
         )
         lines.append(f"- full_simulation_ready: `{simulation_bridge_summary.get('full_simulation_ready')}`")
         lines.append(

@@ -10,7 +10,11 @@ from .motion_archetypes import build_motion_actuator_geometry, direct_corridor_o
 from .occupancy_index import ReservationOccupancyIndex
 from .runtime_types import task_instance_to_mapping
 from .task_sampler import sample_feasibility_tasks
-from .trajectory_solver import NativeTrajectoryPlan, plan_machine_task_trajectory
+from .trajectory_solver import (
+    NativeTrajectoryPlan,
+    plan_machine_task_trajectory,
+    replan_machine_task_trajectory,
+)
 
 
 @dataclass(frozen=True)
@@ -66,6 +70,9 @@ class CoordinationResult:
     execution_recovery_events: int
     execution_replan_events: int
     execution_failure_events: int
+    replanning_optimization_event_fraction: float
+    replanning_optimization_events: int
+    replanning_optimization_selected_tier: str
     evaluated_task_count: int
     evaluated_scene_count: int
     occupancy_query_count: int
@@ -359,6 +366,9 @@ def run_coordination_sim(
         execution_recovery_events=0,
         execution_replan_events=0,
         execution_failure_events=0,
+        replanning_optimization_event_fraction=0.0,
+        replanning_optimization_events=0,
+        replanning_optimization_selected_tier="none",
         evaluated_task_count=int(arrivals),
         evaluated_scene_count=1,
         occupancy_query_count=int(occupancy_index.query_count),
@@ -456,6 +466,8 @@ def _run_native_coordination_sim(
     execution_recovery_events = 0
     execution_replan_events = 0
     execution_failure_events = 0
+    replanning_optimization_events = 0
+    replanning_optimization_tiers: dict[str, int] = {}
     evaluated_scene_ids = {str(getattr(task, "scene_id", "scene_base")) for task in task_bank}
     place_state = _init_place_state(task_model)
 
@@ -495,64 +507,90 @@ def _run_native_coordination_sim(
             occupancy_index=occupancy_index,
         )
         if conflicts:
+            optimized_plan, optimized_conflicts = _attempt_native_occupancy_replan(
+                runtime=runtime,
+                task=task_instance,
+                current_plan=selected_plan,
+                current_conflicts=conflicts,
+                occupancy_index=occupancy_index,
+                task_model=task_model,
+                worker_id=worker_id,
+                start_time=start_time,
+                trigger="occupancy_conflict",
+            )
+            if optimized_plan is not None:
+                selected_plan = optimized_plan
+                reservation_plan = _native_reservation_plan(
+                    worker_id=worker_id,
+                    task=task_instance,
+                    plan=selected_plan,
+                    start_time=start_time,
+                    task_model=task_model,
+                )
+                conflicts = optimized_conflicts
+                replanning_optimization_events += 1
+                tier = str(getattr(selected_plan, "optimization_tier", "local_optimization"))
+                replanning_optimization_tiers[tier] = replanning_optimization_tiers.get(tier, 0) + 1
             scene_conditioned_flags = [
                 _is_scene_conditioned_conflict(task_instance, selected_plan, conflict)
                 for conflict in conflicts
             ]
-            blocking_events += 1
-            conflict_resolution_count += len(conflicts)
-            delay_to_release = max(float(conflict["delay_to_release"]) for conflict in conflicts)
-            start_time += delay_to_release
-            total_reservation_delay += delay_to_release
-            total_shared_zone_delay += sum(float(conflict["shared_zone_delay"]) for conflict in conflicts)
-            total_corridor_delay += sum(float(conflict["corridor_delay"]) for conflict in conflicts)
-            total_pick_zone_delay += sum(float(conflict["pick_zone_delay"]) for conflict in conflicts)
-            total_place_zone_delay += sum(float(conflict["place_zone_delay"]) for conflict in conflicts)
-            shared_zone_conflicts += sum(1 for conflict in conflicts if float(conflict["shared_zone_delay"]) > 0.0)
-            corridor_conflicts += sum(1 for conflict in conflicts if float(conflict["corridor_delay"]) > 0.0)
-            pick_zone_conflicts += sum(1 for conflict in conflicts if float(conflict["pick_zone_delay"]) > 0.0)
-            place_zone_conflicts += sum(1 for conflict in conflicts if float(conflict["place_zone_delay"]) > 0.0)
-            blocked_release_events += sum(int(conflict["blocked_release"]) for conflict in conflicts)
-            interference_events += len(conflicts)
-            scene_conditioned_conflicts += sum(1 for flag in scene_conditioned_flags if flag)
-            warp_events_count += sum(int(conflict.get("warp_only_resolved", 0)) for conflict in conflicts)
-            conflict_trace.append(
-                {
-                    "task_id": task_instance.task_id,
-                    "scene_id": str(getattr(task_instance, "scene_id", "scene_base")),
-                    "scene_detour_required": bool(getattr(selected_plan, "scene_detour_required", False)),
-                    "worker_id": str(workers[worker_idx]["worker_id"]),
-                    "arrival_time_s": round(float(arrival_time), 6),
-                    "proposed_start_time_s": round(float(queued_start), 6),
-                    "resolved_start_time_s": round(float(start_time), 6),
-                    "conflict_count": len(conflicts),
-                    "conflicts": tuple(
-                        {
-                            "other_reservation_id": str(conflict["other_plan"].get("reservation_id", "")),
-                            "other_scene_id": str(conflict["other_plan"].get("scene_id", "scene_base")),
-                            "other_scene_detour_required": bool(conflict["other_plan"].get("scene_detour_required", False)),
-                            "scene_conditioned": bool(scene_conditioned_flags[idx]),
-                            "delay_to_release_s": round(float(conflict["delay_to_release"]), 6),
-                            "shared_zone_delay_s": round(float(conflict["shared_zone_delay"]), 6),
-                            "corridor_delay_s": round(float(conflict["corridor_delay"]), 6),
-                            "pick_zone_delay_s": round(float(conflict["pick_zone_delay"]), 6),
-                            "place_zone_delay_s": round(float(conflict["place_zone_delay"]), 6),
-                            "severity": round(float(conflict.get("severity", 0.0)), 6),
-                            "buffer_gap_m": round(float(conflict.get("buffer_gap", 0.0)), 6),
-                            "path_distance_m": round(float(conflict.get("path_distance", 0.0)), 6),
-                            "blocked_release": bool(conflict.get("blocked_release", False)),
-                        }
-                        for idx, conflict in enumerate(conflicts)
-                    ),
-                }
-            )
-            reservation_plan = _native_reservation_plan(
-                worker_id=worker_id,
-                task=task_instance,
-                plan=selected_plan,
-                start_time=start_time,
-                task_model=task_model,
-            )
+            if conflicts:
+                blocking_events += 1
+                conflict_resolution_count += len(conflicts)
+                delay_to_release = max(float(conflict["delay_to_release"]) for conflict in conflicts)
+                start_time += delay_to_release
+                total_reservation_delay += delay_to_release
+                total_shared_zone_delay += sum(float(conflict["shared_zone_delay"]) for conflict in conflicts)
+                total_corridor_delay += sum(float(conflict["corridor_delay"]) for conflict in conflicts)
+                total_pick_zone_delay += sum(float(conflict["pick_zone_delay"]) for conflict in conflicts)
+                total_place_zone_delay += sum(float(conflict["place_zone_delay"]) for conflict in conflicts)
+                shared_zone_conflicts += sum(1 for conflict in conflicts if float(conflict["shared_zone_delay"]) > 0.0)
+                corridor_conflicts += sum(1 for conflict in conflicts if float(conflict["corridor_delay"]) > 0.0)
+                pick_zone_conflicts += sum(1 for conflict in conflicts if float(conflict["pick_zone_delay"]) > 0.0)
+                place_zone_conflicts += sum(1 for conflict in conflicts if float(conflict["place_zone_delay"]) > 0.0)
+                blocked_release_events += sum(int(conflict["blocked_release"]) for conflict in conflicts)
+                interference_events += len(conflicts)
+                scene_conditioned_conflicts += sum(1 for flag in scene_conditioned_flags if flag)
+                warp_events_count += sum(int(conflict.get("warp_only_resolved", 0)) for conflict in conflicts)
+                conflict_trace.append(
+                    {
+                        "task_id": task_instance.task_id,
+                        "scene_id": str(getattr(task_instance, "scene_id", "scene_base")),
+                        "scene_detour_required": bool(getattr(selected_plan, "scene_detour_required", False)),
+                        "optimization_tier": str(getattr(selected_plan, "optimization_tier", "none")),
+                        "worker_id": str(workers[worker_idx]["worker_id"]),
+                        "arrival_time_s": round(float(arrival_time), 6),
+                        "proposed_start_time_s": round(float(queued_start), 6),
+                        "resolved_start_time_s": round(float(start_time), 6),
+                        "conflict_count": len(conflicts),
+                        "conflicts": tuple(
+                            {
+                                "other_reservation_id": str(conflict["other_plan"].get("reservation_id", "")),
+                                "other_scene_id": str(conflict["other_plan"].get("scene_id", "scene_base")),
+                                "other_scene_detour_required": bool(conflict["other_plan"].get("scene_detour_required", False)),
+                                "scene_conditioned": bool(scene_conditioned_flags[idx]),
+                                "delay_to_release_s": round(float(conflict["delay_to_release"]), 6),
+                                "shared_zone_delay_s": round(float(conflict["shared_zone_delay"]), 6),
+                                "corridor_delay_s": round(float(conflict["corridor_delay"]), 6),
+                                "pick_zone_delay_s": round(float(conflict["pick_zone_delay"]), 6),
+                                "place_zone_delay_s": round(float(conflict["place_zone_delay"]), 6),
+                                "severity": round(float(conflict.get("severity", 0.0)), 6),
+                                "buffer_gap_m": round(float(conflict.get("buffer_gap", 0.0)), 6),
+                                "path_distance_m": round(float(conflict.get("path_distance", 0.0)), 6),
+                                "blocked_release": bool(conflict.get("blocked_release", False)),
+                            }
+                            for idx, conflict in enumerate(conflicts)
+                        ),
+                    }
+                )
+                reservation_plan = _native_reservation_plan(
+                    worker_id=worker_id,
+                    task=task_instance,
+                    plan=selected_plan,
+                    start_time=start_time,
+                    task_model=task_model,
+                )
 
         execution_result = _simulate_native_execution(
             runtime=runtime,
@@ -579,16 +617,42 @@ def _run_native_coordination_sim(
             occupancy_index=occupancy_index,
         )
         if execution_conflicts:
-            occupancy_delay = max(float(conflict["delay_to_release"]) for conflict in execution_conflicts)
-            start_time += occupancy_delay
-            execution_result["occupancy_recovery_delay_s"] = round(occupancy_delay, 6)
-            reservation_plan = _native_reservation_plan(
-                worker_id=worker_id,
+            optimized_plan, optimized_conflicts = _attempt_native_occupancy_replan(
+                runtime=runtime,
                 task=task_instance,
-                plan=executed_plan,
-                start_time=start_time,
+                current_plan=executed_plan,
+                current_conflicts=execution_conflicts,
+                occupancy_index=occupancy_index,
                 task_model=task_model,
+                worker_id=worker_id,
+                start_time=start_time,
+                trigger="execution_conflict",
             )
+            if optimized_plan is not None:
+                executed_plan = optimized_plan
+                execution_result["plan"] = executed_plan
+                reservation_plan = _native_reservation_plan(
+                    worker_id=worker_id,
+                    task=task_instance,
+                    plan=executed_plan,
+                    start_time=start_time,
+                    task_model=task_model,
+                )
+                execution_conflicts = optimized_conflicts
+                replanning_optimization_events += 1
+                tier = str(getattr(executed_plan, "optimization_tier", "local_optimization"))
+                replanning_optimization_tiers[tier] = replanning_optimization_tiers.get(tier, 0) + 1
+            if execution_conflicts:
+                occupancy_delay = max(float(conflict["delay_to_release"]) for conflict in execution_conflicts)
+                start_time += occupancy_delay
+                execution_result["occupancy_recovery_delay_s"] = round(occupancy_delay, 6)
+                reservation_plan = _native_reservation_plan(
+                    worker_id=worker_id,
+                    task=task_instance,
+                    plan=executed_plan,
+                    start_time=start_time,
+                    task_model=task_model,
+                )
         wait_time = max(0.0, start_time - arrival_time)
         retry_count = int(execution_result["retry_count"])
         retry_delay = float(execution_result["retry_delay_s"])
@@ -736,6 +800,13 @@ def _run_native_coordination_sim(
         execution_recovery_events=int(execution_recovery_events),
         execution_replan_events=int(execution_replan_events),
         execution_failure_events=int(execution_failure_events),
+        replanning_optimization_event_fraction=round(replanning_optimization_events / max(1, arrivals), 6),
+        replanning_optimization_events=int(replanning_optimization_events),
+        replanning_optimization_selected_tier=max(
+            replanning_optimization_tiers,
+            key=replanning_optimization_tiers.get,
+            default="none",
+        ),
         evaluated_task_count=int(arrivals),
         evaluated_scene_count=max(1, len(evaluated_scene_ids)),
         occupancy_query_count=int(occupancy_index.query_count),
@@ -1230,6 +1301,16 @@ def _execution_uncertainty_config(task_model: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _replanning_optimization_config(task_model: dict[str, Any]) -> dict[str, Any]:
+    config = task_model.get("replanning_optimization", {})
+    if not isinstance(config, dict):
+        config = {}
+    return {
+        "enabled": bool(config.get("enabled", False)),
+        "occupancy_aware_active": bool(config.get("occupancy_aware_active", False)),
+    }
+
+
 def _simulate_native_execution(
     *,
     runtime: Any,
@@ -1264,6 +1345,7 @@ def _simulate_native_execution(
             "recovery_action": "none",
             "recovery_attempt_count": 0,
             "occupancy_recovery_delay_s": 0.0,
+            "optimization_replan_used": False,
         }
 
     arrival_delay = max(0.0, _sample_range(rng, config["arrival_perturbation_s"]))
@@ -1327,7 +1409,15 @@ def _simulate_native_execution(
                 pick_point=_clamp_point(_add3(task.pick_point, _add3(state_error, grasp_error)), runtime.workspace),
                 place_point=_clamp_point(_add3(task.place_point, _add3(state_error, place_error)), runtime.workspace),
             )
-            replanned_bundle = plan_machine_task_trajectory(runtime, replanned_task, task_model)
+            replanned_bundle = replan_machine_task_trajectory(
+                runtime,
+                replanned_task,
+                task_model,
+                nominal_plan,
+                trigger="execution_recovery",
+            )
+            if replanned_bundle.selected is None:
+                replanned_bundle = plan_machine_task_trajectory(runtime, replanned_task, task_model)
             if replanned_bundle.selected is not None and replanned_bundle.selected.feasible:
                 executed_plan = replanned_bundle.selected
                 if failure_pressure >= 1.25 and float(executed_plan.clearance_margin) < float(
@@ -1393,6 +1483,7 @@ def _simulate_native_execution(
         "recovery_action": recovery_action,
         "recovery_attempt_count": int(recovery_attempt_count),
         "occupancy_recovery_delay_s": 0.0,
+        "optimization_replan_used": _optimization_tier_used(executed_plan),
         "worker_id": worker_id,
     }
 
@@ -1411,6 +1502,9 @@ def _serialize_native_execution_plan(plan: NativeTrajectoryPlan) -> dict[str, An
         "constraining_geometry_type": str(getattr(plan, "constraining_geometry_type", "")),
         "refinement_tier": str(getattr(plan, "refinement_tier", "topology_only")),
         "refinement_iteration": int(getattr(plan, "refinement_iteration", 0)),
+        "optimization_tier": str(getattr(plan, "optimization_tier", "none")),
+        "optimization_iteration": int(getattr(plan, "optimization_iteration", 0)),
+        "optimization_trigger": str(getattr(plan, "optimization_trigger", "none")),
         "segment_count": len(getattr(plan, "segments", ()) or ()),
     }
 
@@ -1439,7 +1533,82 @@ def _serialize_execution_result(result: dict[str, Any]) -> dict[str, Any]:
         "response_scale": round(float(result.get("response_scale", 1.0)), 6),
         "recovery_action": str(result.get("recovery_action", "none")),
         "recovery_attempt_count": int(result.get("recovery_attempt_count", 0)),
+        "optimization_replan_used": bool(result.get("optimization_replan_used", False)),
     }
+
+
+def _attempt_native_occupancy_replan(
+    *,
+    runtime: Any,
+    task: Any,
+    current_plan: NativeTrajectoryPlan,
+    current_conflicts: list[dict[str, Any]],
+    occupancy_index: ReservationOccupancyIndex,
+    task_model: dict[str, Any],
+    worker_id: str,
+    start_time: float,
+    trigger: str,
+) -> tuple[NativeTrajectoryPlan | None, list[dict[str, Any]]]:
+    config = _replanning_optimization_config(task_model)
+    if not (config["enabled"] and config["occupancy_aware_active"]):
+        return (None, current_conflicts)
+    avoid_polylines = _conflict_avoidance_polylines(current_conflicts)
+    replanned_bundle = replan_machine_task_trajectory(
+        runtime,
+        task,
+        task_model,
+        current_plan,
+        avoid_polylines=avoid_polylines,
+        trigger=trigger,
+    )
+    optimized_plan = replanned_bundle.selected
+    if optimized_plan is None or not _optimization_tier_used(optimized_plan):
+        return (None, current_conflicts)
+    candidate_reservation = _native_reservation_plan(
+        worker_id=worker_id,
+        task=task,
+        plan=optimized_plan,
+        start_time=start_time,
+        task_model=task_model,
+    )
+    optimized_conflicts = _detect_reservation_conflicts(
+        candidate_reservation,
+        occupancy_index.active_plans(),
+        task_model,
+        occupancy_index=occupancy_index,
+    )
+    current_score = _conflict_severity_score(current_conflicts)
+    optimized_score = _conflict_severity_score(optimized_conflicts)
+    if optimized_score + 1e-9 < current_score:
+        return (optimized_plan, optimized_conflicts)
+    return (None, current_conflicts)
+
+
+def _conflict_avoidance_polylines(conflicts: list[dict[str, Any]]) -> tuple[tuple[tuple[float, float, float], ...], ...]:
+    polylines: list[tuple[tuple[float, float, float], ...]] = []
+    for conflict in conflicts:
+        polyline = tuple(
+            tuple(float(value) for value in point)
+            for point in conflict.get("other_plan", {}).get("transfer_polyline", ())
+        )
+        if len(polyline) >= 2:
+            polylines.append(polyline)
+    return tuple(polylines)
+
+
+def _conflict_severity_score(conflicts: list[dict[str, Any]]) -> float:
+    if not conflicts:
+        return 0.0
+    return sum(
+        float(conflict.get("severity", 0.0))
+        + 0.35 * float(conflict.get("delay_to_release", 0.0))
+        + 0.25 * max(0.0, float(conflict.get("buffer_gap", 0.0)) - float(conflict.get("path_distance", 0.0)))
+        for conflict in conflicts
+    )
+
+
+def _optimization_tier_used(plan: NativeTrajectoryPlan) -> bool:
+    return str(getattr(plan, "optimization_tier", "none")) != "none"
 
 
 def _native_plan_polyline(

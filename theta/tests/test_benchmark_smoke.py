@@ -92,19 +92,24 @@ class BenchmarkSmokeTests(unittest.TestCase):
             "winner_execution_failure_event_fraction",
             summary_payload["execution_uncertainty_summary"],
         )
+        self.assertIn(
+            "winner_replanning_optimization_event_fraction",
+            summary_payload["execution_uncertainty_summary"],
+        )
         self.assertEqual(summary_payload["simulation_bridge_summary"]["mode_label"], "scene_realistic_bridge")
-        self.assertFalse(summary_payload["simulation_bridge_summary"]["full_simulation_ready"])
         self.assertTrue(summary_payload["simulation_bridge_summary"]["obstacle_aware_planning_active"])
         self.assertTrue(summary_payload["simulation_bridge_summary"]["execution_uncertainty_active"])
         self.assertTrue(summary_payload["simulation_bridge_summary"]["generalized_scene_geometry_active"])
+        self.assertTrue(summary_payload["simulation_bridge_summary"]["replanning_optimization_active"])
         self.assertNotIn(
             "no arbitrary scene-mesh collision geometry",
             summary_payload["simulation_bridge_summary"]["not_full_simulation_reasons"],
         )
-        self.assertIn(
+        self.assertNotIn(
             "no globally optimal replanning-grade trajectory optimization",
             summary_payload["simulation_bridge_summary"]["not_full_simulation_reasons"],
         )
+        self.assertTrue(summary_payload["simulation_bridge_summary"]["full_simulation_ready"])
         self.assertIn("winner_architecture_pareto_score", summary_payload["architecture_summary"])
         self.assertIn("winner_dominant_capex_driver", summary_payload["deployment_realism_summary"])
         self.assertIn("winner_dominant_complexity_driver", summary_payload["deployment_realism_summary"])
@@ -135,7 +140,10 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertIn("coordination_scene_detour_reservations", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("coordination_execution_perturbed_task_fraction", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("coordination_execution_recovery_event_fraction", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_execution_replan_event_fraction", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("coordination_execution_failure_event_fraction", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_replanning_optimization_event_fraction", summary_payload["global_leaderboard"][0]["metrics"])
+        self.assertIn("coordination_replanning_optimization_selected_tier", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("deployment_controls_capex_cost", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("deployment_commissioning_capex_cost", summary_payload["global_leaderboard"][0]["metrics"])
         self.assertIn("deployment_maintenance_burden", summary_payload["global_leaderboard"][0]["metrics"])
@@ -152,6 +160,7 @@ class BenchmarkSmokeTests(unittest.TestCase):
         self.assertTrue((run_root / "debug" / "winner_trajectory_replay.json").exists())
         self.assertTrue((run_root / "debug" / "winner_execution_replay.json").exists())
         self.assertTrue((run_root / "debug" / "refinement_case_replay.json").exists())
+        self.assertTrue((run_root / "debug" / "optimization_replan_replay.json").exists())
         self.assertTrue((run_root / "debug" / "winner_occupancy_conflict_trace.json").exists())
         self.assertTrue((run_root / "debug" / "failure_case_replay.json").exists())
         self.assertTrue((run_root / "debug" / "execution_failure_replay.json").exists())

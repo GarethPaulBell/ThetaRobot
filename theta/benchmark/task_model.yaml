@@ -101,6 +101,19 @@ native_motion_planner:
   refinement_lift_step_m: 0.06
   brake_yield_pause_s: 0.18
 
+# Phase 12.5b adds a bounded local-optimization replan loop on the native path.
+# The benchmark is still deterministic and runtime-bounded, but occupancy and
+# disturbed execution can now feed back a materially revised path.
+replanning_optimization:
+  enabled: true
+  occupancy_aware_active: true
+  iteration_cap: 6
+  lateral_shift_scales: [1.0, 1.4, 1.8]
+  vertical_lift_step_m: 0.05
+  min_clearance_gain_m: 0.015
+  min_waypoint_shift_m: 0.04
+  max_objective_cost_scale: 1.3
+
 # Phase 12.3 adds benchmark-scale execution perturbation and recovery to the
 # authoritative native path. This is not full middleware-level control, but it
 # does make execution timing depend on disturbed state rather than only nominal

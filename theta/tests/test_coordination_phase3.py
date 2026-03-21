@@ -173,6 +173,7 @@ class CoordinationPhase3Tests(unittest.TestCase):
         self.assertGreaterEqual(result.execution_perturbed_task_fraction, 0.0)
         self.assertGreaterEqual(result.execution_latency_mean_s, 0.0)
         self.assertIsInstance(result.execution_trace, tuple)
+        self.assertGreaterEqual(result.replanning_optimization_event_fraction, 0.0)
 
     def test_native_coordination_reports_execution_recovery_metrics(self) -> None:
         from benchmark.architecture_types import instantiate_machine_candidates, load_machine_genotypes
@@ -202,6 +203,8 @@ class CoordinationPhase3Tests(unittest.TestCase):
         self.assertIn("nominal_plan", result.execution_trace[0])
         self.assertIn("executed_plan", result.execution_trace[0])
         self.assertIn("execution", result.execution_trace[0])
+        self.assertGreaterEqual(result.replanning_optimization_event_fraction, 0.0)
+        self.assertIn("optimization_tier", result.execution_trace[0]["executed_plan"])
 
 
 if __name__ == "__main__":
