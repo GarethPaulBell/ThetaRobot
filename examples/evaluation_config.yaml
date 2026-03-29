@@ -1,0 +1,13 @@
+schema_version: "1.0"
+problem_ref: "problem_definition.yaml"
+simulation:
+  time_horizon_s: 3600
+  seed: 42
+  contention_model: "kinodynamic_replanning"
+scoring_weights:
+  throughput_importance: 0.5
+  cost_importance: 0.3
+  footprint_importance: 0.2
+sensitivity_analysis:
+  variance_injection: true
+  payload_variance_pct: 15

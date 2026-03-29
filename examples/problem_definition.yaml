@@ -1,0 +1,14 @@
+schema_version: "1.0"
+project_name: "High-Throughput Sortation Cell"
+task_model:
+  throughput_target_pph: 3600
+  payload:
+    mass_kg_range: [0.15, 0.3]
+    dimensions_mm_max: [100, 85, 70]
+  workspace:
+    pick_zone_m: [1.2, 0.8, 0.3]
+    place_zone_m: [0.4, 0.8, 0.2]
+constraints:
+  max_capex_usd: 150000
+  max_footprint_m2: 6.0
+  allowed_families: ["cartesian", "gantry", "rod_link"]
