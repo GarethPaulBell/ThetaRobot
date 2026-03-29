@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sprint Generation Planner"
+  short_description: "Turn Theta audits into implementation-ready sprint briefs"
+  default_prompt: "Use $sprint-generation-planner to convert the latest Theta audit and roadmap outputs into a realism-focused sprint implementation brief."

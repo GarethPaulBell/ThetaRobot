@@ -565,6 +565,564 @@ Phase 10 is complete only when:
 
 ---
 
+## Phase 11: Scene Realism & Full-Simulation Bridge
+
+**Target Files:** `theta/theta_core/reachability.py`, `theta/theta_core/task_sampler.py`, `theta/theta_core/trajectory_solver.py`, `theta/theta_core/coordination_sim.py`, new file `theta/theta_core/scene_graph.py`, `theta/benchmark/genotypes/*.yaml`, `theta/benchmark/task_model.yaml`, `theta/tests/*`
+
+Phase 10 made the benchmark native, reproducible, and legible.
+Phase 11 is the next sprint that closes the remaining gap between the current native benchmark and true full simulation.
+
+This phase is not about adding more reporting.
+It is about removing the most important remaining realism mismatch:
+
+* the native reachability gate can still reject a machine that the native planner can route
+* the current task bank is tiny and deterministic
+* the scene is still too simple for "full simulation" language
+
+### 11.1 Unify Reachability and Planner Contracts
+
+Codex must eliminate any case where the reachability precheck rejects a candidate that the downstream native planner can service on the same task batch.
+
+The required rule is:
+
+* reachability, trajectory planning, and coordination must consume the same:
+  * workspace bounds
+  * obstacle set
+  * carried-object footprint
+  * actuator footprint model
+  * clearance and occupancy margins
+
+Codex must implement a shared constraint contract, conceptually like:
+
+```python
+SimulationConstraintSet = {
+    "workspace_bounds": ...,
+    "obstacles": ...,
+    "object_envelope": ...,
+    "actuator_buffer_policy": ...,
+    "clearance_margin_m": ...,
+    "occupancy_margin_m": ...,
+}
+```
+
+Reachability may remain a cheaper stage than full planning, but it must be a conservative approximation of the same feasible set, not a different model family.
+
+Acceptance criteria:
+
+* no exported failure replay may show a candidate rejected by precheck while the native planner still finds feasible paths for the same sampled tasks
+* rejection reasons must map directly to planner or occupancy constraints
+* footprint and clearance logic must be shared rather than duplicated ad hoc
+
+### 11.2 Expand Task and Scene Ensembles
+
+Codex must replace the current tiny deterministic task batch with a benchmark-scale scene and task ensemble that is still deterministic for a fixed seed.
+
+The ensemble must support:
+
+* multiple pick/place samples per source and destination region
+* configurable obstacle fields
+* lane asymmetry and clutter variants
+* object-size and object-mass mixtures
+* variable source/destination occupancy states
+
+Codex must define:
+
+* a deterministic seeded scene sampler
+* a deterministic seeded task sampler over each scene
+* benchmark-size presets for `coarse`, `benchmark`, and `stress`
+
+Acceptance criteria:
+
+* native evaluation uses more than one scene variant in the authoritative benchmark path
+* task-conditioned ranking is stable across reasonable scene perturbations
+* replay artifacts identify the exact scene and task batch used
+
+### 11.3 Obstacle-Aware Native Planning and Occupancy
+
+Codex must extend the native planner and occupancy engine so that explicit obstacles participate in:
+
+* reachability rejection
+* path topology generation
+* trajectory collision cost
+* space-time reservation conflict detection
+
+This does not require a full industrial motion-planning stack yet, but it does require the active benchmark to handle more than an empty lane with source/destination bubbles.
+
+Codex must add a scene representation layer, for example `scene_graph.py`, that owns:
+
+* static obstacles
+* task-relevant free-space channels
+* occupancy masks used by reachability, planning, and coordination
+
+Acceptance criteria:
+
+* obstacle-aware benchmark scenes can be expressed in genotype and task config files
+* the planner chooses different path families when obstacles alter corridor availability
+* occupancy conflict traces include obstacle-conditioned path geometry, not only agent-agent conflict
+
+### 11.4 Full-Simulation Bridge Mode
+
+Codex must add an explicit bridge mode between the current native benchmark and future full simulation.
+
+The bridge mode must expose:
+
+* scene fidelity level
+* task batch size
+* occupancy precision mode
+* planner iteration cap
+* whether obstacle-aware planning is active
+
+This mode must make it obvious when Theta is running:
+
+* benchmark-native mode
+* scene-realistic bridge mode
+* future full-simulation mode
+
+Acceptance criteria:
+
+* reports and auditor outputs can truthfully distinguish benchmark-native from scene-realistic bridge runs
+* the active run configuration states exactly why a run is not yet "full simulation"
+* runtime scaling for bridge mode is measured and reported
+
+### 11.5 Exit Criteria
+
+Phase 11 is complete only when:
+
+* the native reachability/planner mismatch is removed
+* active benchmark runs include deterministic multi-scene, multi-task evaluation
+* obstacle-aware planning and occupancy are active in the authoritative path
+* the benchmark can truthfully describe itself as a scene-realistic bridge to full simulation
+
+---
+
+## Phase 12: Full-Simulation Readiness Program
+
+**Target Files:** `theta/theta_core/scene_graph.py`, `theta/theta_core/reachability.py`, `theta/theta_core/trajectory_solver.py`, `theta/theta_core/coordination_sim.py`, new scene-geometry support files under `theta/theta_core/`, `theta/benchmark/task_model.yaml`, `theta/results/`, `theta/tests/*`
+
+Phase 11 lets Theta say something accurate and useful:
+the active benchmark is now a **scene-realistic bridge** rather than a mere native benchmark.
+
+Phase 12 is the program that closes the four explicit blockers now reported by `simulation_bridge_summary`:
+
+* no arbitrary scene-mesh collision geometry
+* no globally optimal replanning-grade trajectory optimization
+* no closed-loop uncertainty propagation and recovery execution
+* no production deployment economics or controls integration model
+
+This phase is not about claiming that Theta has become a factory-ready controls stack.
+It is about making Theta ready to run a much heavier, truthfully named full-simulation mode.
+
+### 12.1 Arbitrary Scene Geometry and Collision Queries
+
+Codex must generalize the current lane-and-sphere scene model into a scene geometry layer that can represent:
+
+* arbitrary static meshes or mesh-like obstacle aggregates
+* explicit keep-out volumes
+* traversable channels and visibility corridors
+* scene-specific source/destination fixtures
+
+Codex must add deterministic collision-query support for:
+
+* point vs scene
+* segment/polyline vs scene
+* swept carried-envelope vs scene
+* buffered actuator occupancy vs scene
+
+Acceptance criteria:
+
+* active benchmark scenes are no longer limited to spherical synthetic blockers
+* obstacle clearance in reachability, planning, and coordination is computed against the same generalized scene geometry
+* replay/debug artifacts can identify which scene geometry element blocked a plan
+
+### 12.2 Replanning-Grade Trajectory Optimization
+
+Codex must upgrade the benchmark-grade native planner into a heavier trajectory solver that can:
+
+* refine an initial topology into a lower-cost collision-free trajectory
+* replan when occupancy insertion fails
+* distinguish topology generation from continuous path refinement
+* track convergence, failure mode, and fallback tier explicitly
+
+The exact solver family is an engineering choice.
+Examples include:
+
+* deterministic trajectory refinement over waypoints
+* corridor-constrained nonlinear smoothing
+* model-predictive local replan around occupancy conflicts
+
+Acceptance criteria:
+
+* the planner can do more than choose among a fixed set of hand-authored archetypes
+* at least one exported replay shows a path refined or replanned after an initial conflict or collision-risk failure
+* reports expose when the winner relied on optimization/replanning rather than only topology selection
+
+### 12.3 Closed-Loop Uncertainty and Recovery
+
+Codex must add a benchmark-scale execution uncertainty model covering:
+
+* state estimation error
+* task arrival perturbation
+* grasp/place execution error
+* actuator latency or response spread
+* retry/recovery behavior conditioned on actual execution state
+
+This does not require a full robotics middleware stack, but it does require the benchmark to simulate:
+
+* execution deviation from nominal plan
+* local recovery actions
+* occupancy consequences of recovery delay or replan
+
+Acceptance criteria:
+
+* authoritative runs include execution perturbation and recovery, not just nominal plan timing
+* failure and retry costs are conditioned on execution state rather than only scalar probabilities
+* replay artifacts can show nominal vs perturbed execution traces for at least one winner and one failure case
+
+### 12.4 Deployment Economics and Controls Integration
+
+Codex must replace the current remaining surrogate terms for deployment realism with a more explicit integration model.
+
+At minimum Theta must represent:
+
+* controls architecture burden
+* sensing/instrumentation burden
+* commissioning effort
+* maintenance burden
+* integration complexity tied to machine morphology and coordination scheme
+
+This does not have to become a full ERP or BOM system.
+It does have to move beyond a generic complexity penalty with weak grounding.
+
+Acceptance criteria:
+
+* CapEx and complexity explanations are tied to explicit modeled factors
+* reports can explain why one architecture is operationally harder to deploy or maintain than another
+* the auditor no longer needs to describe these terms as mostly opaque surrogate penalties
+
+### 12.5 Full-Simulation Readiness Exit Criteria
+
+This is not a normal implementation slice like `12.1` through `12.4`.
+It is the **definition of completion** for Phase 12.
+
+Codex must treat `12.5` as an exit gate:
+
+* do **not** claim Phase 12 is complete merely because `12.5` exists in the roadmap
+* only mark `12.5` complete when the remaining bridge-mode blockers have been removed in code and proven in the authoritative run
+* if blockers remain, Codex must split the closeout work into explicit sub-slices and report against those instead of pretending `12.5` itself was "implemented"
+
+Phase 12 is complete only when:
+
+* `simulation_bridge_summary.full_simulation_ready` can truthfully become `true`
+* the active run configuration can describe itself as ready for full simulation rather than only a bridge
+* scene geometry, planner refinement, execution uncertainty, and deployment realism all participate in the authoritative path
+* remaining shortcuts are scale/performance choices rather than missing model classes
+
+### 12.5a Arbitrary Scene Geometry Closeout
+
+Codex must close the remaining scene-geometry gap that still prevents `full_simulation_ready`.
+
+Current target:
+
+* move beyond lane-local spheres / boxes / synthetic presets to a generalized scene geometry representation that can describe arbitrary blocking geometry in the authoritative path
+* keep benchmark determinism, but support richer collision/query input classes instead of only the current lightweight obstacle set
+* ensure reachability, native planning, and occupancy all consume the same richer geometry contract
+
+Minimum implementation expectations:
+
+* introduce a generalized scene-object schema that can represent multiple obstacle primitives under one common interface
+* extend clearance and collision queries so replay/export can identify which concrete scene geometry constrained the path
+* add at least one deterministic test scene where the authoritative winner must route around richer geometry than the current bridge slice supports
+* update bridge-mode reporting so this blocker disappears only when the generalized geometry path is actually active
+
+Acceptance criteria:
+
+* authoritative runs can demonstrate path blocking/avoidance against richer scene geometry in the active path
+* replay/debug artifacts can identify the constraining geometry object for that case
+* `simulation_bridge_summary.not_full_simulation_reasons` no longer needs to cite missing arbitrary scene geometry once this path is active
+
+### 12.5b Replanning-Grade Optimization Closeout
+
+Codex must close the remaining planner gap that still prevents `full_simulation_ready`.
+
+Current target:
+
+* go beyond topology selection plus deterministic refinement toward a true replanning-grade optimization loop
+* ensure local recovery and conflict resolution can trigger a planner update that is more than selecting among a small fixed candidate set
+* keep runtime bounded enough for the authoritative run, but make the remaining limitation one of scale/performance rather than missing planner class
+
+Minimum implementation expectations:
+
+* add a bounded local optimization or replanning pass that can perturb path geometry after an initial conflict / collision-risk / execution failure
+* make occupancy-aware recovery capable of feeding a revised path back into the active coordination path
+* expose whether the authoritative winner relied on replanning-grade optimization versus only topology/refinement selection
+* export at least one replay where the final accepted path differs materially from the initial nominal candidate because of this replanning pass
+
+Acceptance criteria:
+
+* at least one authoritative replay shows a genuine post-failure or post-conflict replan in the active path
+* reports can distinguish topology selection, deterministic refinement, and replanning-grade optimization
+* `simulation_bridge_summary.not_full_simulation_reasons` no longer needs to cite missing replanning-grade optimization once this path is active
+
+### 12.5 Exit Procedure
+
+After `12.5a` and `12.5b` are both complete, Codex must do the following before claiming Phase 12 completion:
+
+1. add an explicit truth-check in the benchmark runner that only allows `simulation_bridge_summary.full_simulation_ready = true` when the generalized geometry path, planner refinement path, execution uncertainty path, deployment realism path, and replanning-grade optimization path are all active
+2. rerun the authoritative benchmark
+3. verify that `simulation_bridge_summary.not_full_simulation_reasons` is empty
+4. export replays demonstrating:
+   * richer scene-geometry blocking/avoidance
+   * replanning after a conflict or disturbed execution event
+   * nominal vs perturbed execution for the winner
+5. only then mark Phase 12 complete and report Theta as `Full Simulation Readiness`
+
+Good — then let’s keep the same sharp style and carry momentum.
+
+Below is **Phase 13 written as a direct continuation of 12.5**, with the same tone, constraints, and closure discipline.
+
+---
+
+# **Phase 13 — Regime Mapping and Winner Boundary Closeout**
+
+After Phase 12 establishes `full_simulation_ready`, Codex must shift from validating a single regime to mapping **where that result holds and where it breaks**.
+
+The goal of Phase 13 is not broader realism for its own sake.
+The goal is to identify **the operating basin of the current winner and its boundaries**, and to compare that basin against competing candidates.
+
+---
+
+## **13.1 Current target**
+
+Codex must:
+
+* treat the Phase 12 winner as a **locally validated operating solution**, not a universal result
+* identify **where the current winner remains dominant, where it degrades, and where it fails**
+* determine whether **other candidates become preferable outside that region**
+* produce outputs that support the decision between:
+
+  * designing the system to stay inside the winner’s basin
+  * selecting a broader-basin architecture
+  * or relying on control strategies to maintain performance
+
+---
+
+## **13.2 Regime sweep definition**
+
+Codex must implement **explicit, bounded sweeps** over a small set of regime axes.
+
+Initial axes (required):
+
+### **A. Throughput pressure**
+
+Vary workload intensity relative to the current task.
+
+Minimum:
+
+* below target
+* at target
+* above target
+* clearly stressed point
+
+---
+
+### **B. Geometry complexity**
+
+Vary scene obstruction complexity using the active generalized geometry path.
+
+Minimum:
+
+* current lane-like scenes
+* moderately richer geometry
+* strongly constrained / irregular geometry
+
+---
+
+### **C. Coordination density**
+
+Vary congestion and conflict pressure.
+
+Minimum:
+
+* low conflict
+* current level
+* elevated conflict
+* stressed congestion regime
+
+---
+
+Optional (only if stable):
+
+### **D. Arrival burstiness**
+
+Introduce temporal irregularity.
+
+---
+
+## **13.3 Sweep rules**
+
+Codex must:
+
+* keep sweeps **coarse and interpretable**
+* vary **one axis at a time first**
+* hold the **candidate catalog fixed** for initial sweeps
+* avoid expanding into broad architecture search during this phase
+* ensure all runs use the **active native path with replay support**
+
+The purpose is to detect:
+
+* first degradation point
+* first failure point
+* first inversion point
+
+—not to exhaustively map the space
+
+---
+
+## **13.4 Required behaviour tracking**
+
+For each axis, Codex must determine:
+
+### **1. Winner stability**
+
+* does the current winner remain dominant?
+
+### **2. Degradation boundary**
+
+* first point where performance materially degrades
+
+### **3. Failure boundary**
+
+* first point where the system becomes infeasible or unstable
+
+### **4. Inversion boundary**
+
+* first point where another candidate becomes preferable (if any)
+
+---
+
+## **13.5 Failure classification**
+
+Each boundary event must be classified:
+
+* reachability / access failure
+* trajectory / pathing limitation
+* coordination / congestion collapse
+* execution-uncertainty sensitivity
+* cost / complexity trade-off
+* runtime / benchmark breakdown
+
+---
+
+## **13.6 Basin characterization**
+
+Codex must classify the winner behaviour as:
+
+* **sharp peak** — high performance, narrow region
+* **broad plateau** — stable across wide region
+* **mixed basin** — strong core, gradual or recoverable edge
+
+This must be derived from sweep results, not inferred.
+
+---
+
+## **13.7 Replay evidence**
+
+Codex must export replay/debug artifacts for:
+
+* one stable case
+* one degraded case
+* one failure case
+* one inversion case (if observed)
+
+These must clearly show **why the regime changed**.
+
+---
+
+## **13.8 Reporting additions**
+
+Codex must introduce:
+
+### `regime_mapping_summary`
+
+Minimum fields:
+
+* `axes_swept`
+* `winner_by_regime_point`
+* `winner_stability_fraction`
+* `winner_first_degradation_point`
+* `winner_first_failure_point`
+* `winner_first_inversion_point`
+* `winner_basin_class`
+* `dominant_failure_modes`
+
+---
+
+### `regime_boundary_artifacts`
+
+Minimum fields:
+
+* references to replay/debug outputs
+* concise explanation of each boundary
+
+---
+
+## **13.9 Plant-fit interpretation**
+
+Codex must translate results into practical implications:
+
+* does the winner require **tight operating constraints**?
+* is it **naturally robust** to variation?
+* is another architecture preferable for **retrofit environments**?
+
+---
+
+## **13.10 Control vs architecture interpretation**
+
+Codex must distinguish:
+
+* intrinsic architecture robustness
+* environment-shaping requirements
+* control-policy dependence
+
+This must support deciding:
+
+> system selection vs system + control bundle
+
+---
+
+## **13.11 Acceptance criteria**
+
+Phase 13 is complete only when:
+
+1. at least three axes have been swept
+2. degradation boundaries identified for the winner
+3. failure boundaries identified or explicitly not reached
+4. winner stability across regime points is reported
+5. inversion points identified if present
+6. winner classified (sharp peak / plateau / mixed)
+7. replay artifacts exist for stable, degraded, and failed cases
+8. reporting supports a clear design/control/selection decision
+
+---
+
+## **13.12 Exit statement**
+
+Codex must be able to answer:
+
+* where does the winner hold?
+* where does it degrade?
+* where does it fail?
+* where does another system become preferable?
+* should the system be:
+
+  * constrained to stay in the winner basin
+  * replaced with a broader-basin design
+  * or operated with active control strategies
+
+If these cannot be answered, Phase 13 is incomplete.
+
+
+
 ## Full Program Milestones
 
 Codex must use the following milestone definitions when reporting progress:
@@ -602,16 +1160,46 @@ Codex must use the following milestone definitions when reporting progress:
 * traceability
 * benchmark-grade reporting and debugging
 
+### Milestone G: Scene-Realistic Bridge
+
+* reachability and planner share one feasible-set contract
+* active benchmark includes deterministic multi-scene evaluation
+* obstacle-aware planning and occupancy are active in the authoritative path
+* reports can truthfully distinguish benchmark-native from bridge mode
+
+### Milestone H: Full Simulation Readiness
+
+* `simulation_bridge_summary.full_simulation_ready` can truthfully be `true`
+* arbitrary scene geometry, replanning-grade optimization, execution uncertainty, and deployment realism are all represented in the authoritative path
+* remaining simplifications are numerical or scale shortcuts, not missing model families
+
+### Milestone I: Full Simulation Program
+
+* Theta can run a heavier, truthfully named full-simulation mode
+* runtime and fidelity tradeoffs are explicitly managed rather than hidden behind benchmark shortcuts
+* audits can distinguish full-simulation evidence from lighter bridge-mode evidence
+
 ---
 
 ## Current Gap Assessment
 
-As of the current repo state, Theta is approximately at **Milestone A / early B**:
+As of the current repo state, Theta is approximately at **Milestone G**, not Milestone F:
 
-* geometry math exists in partial form
-* kinodynamic and coordination scaffolding exists
-* genotype catalog support exists
-* active benchmark still relies on important proxy paths
-* full inner-loop planning, explicit occupancy coordination, and proxy-free outer-loop ranking are not complete
+* the authoritative benchmark path is native and genotype-driven
+* the benchmark is reproducible, inspectable, and audited as a catalog benchmark
+* the active run can truthfully describe itself as a `scene_realistic_bridge`
+* the main remaining surrogate score terms are CapEx and complexity, not family-level motion proxies
+* the main remaining realism gap is no longer "is there a native path?" but the four explicit blockers reported by bridge mode:
+  * arbitrary scene geometry is still missing
+  * replanning-grade optimization is still missing
+  * closed-loop uncertainty and recovery are still missing
+  * deployment economics and controls integration are still missing
+* Theta is not yet ready to run a truthfully named full simulation
 
-Codex must therefore treat the remaining work as a substantial multi-sprint engineering program, not as a small patch series.
+Codex must therefore treat the remaining work as a focused multi-sprint realism program:
+
+1. generalize scene geometry beyond synthetic obstacle primitives
+2. add replanning-grade trajectory optimization
+3. add execution uncertainty and recovery into the authoritative path
+4. replace the remaining opaque deployment surrogates with explicit modeled factors
+5. only then claim full-simulation readiness

@@ -1,0 +1,408 @@
+{
+  "saved_at_utc": "2026-03-21T23:55:35.307598+00:00",
+  "candidate_id": "s51_g012_rod_triple_fastlane",
+  "genotype_id": "rod_triple_fastlane",
+  "family": "rod_link_grabber_array",
+  "planner_mode": "task_native",
+  "task_count": 4,
+  "tasks": [
+    {
+      "task": {
+        "task_id": "scene_base_native_feasibility_00_00",
+        "scene_id": "scene_base",
+        "pick_point": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "place_point": [
+          1.2,
+          0.82,
+          0.0
+        ],
+        "object_diameter_m": 0.085,
+        "object_mass_kg": 0.225,
+        "scene_obstacles": []
+      },
+      "planner_mode": "task_native",
+      "candidate_count": 15,
+      "selected_plan": {
+        "feasible": true,
+        "task_id": "scene_base_native_feasibility_00_00",
+        "archetype": "arc_detour",
+        "planner_mode": "task_native",
+        "total_time_s": 0.796007,
+        "path_length_m": 1.519261,
+        "energy_proxy": 2.387827,
+        "clearance_margin": 0.03,
+        "scene_obstacle_count": 0,
+        "scene_direct_path_blocked": false,
+        "scene_detour_required": false,
+        "scene_obstacle_pressure": 0.0,
+        "constraining_geometry_id": "",
+        "constraining_geometry_type": "",
+        "refinement_tier": "topology_only",
+        "refined_from_archetype": "arc_detour",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimized_from_archetype": "",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "shared_volume_exposure": 0.34,
+        "local_zone_exposure": 0.45,
+        "segments": [
+          {
+            "segment_id": "scene_base_native_feasibility_00_00:arc_detour:0",
+            "archetype": "arc_detour",
+            "start_time_s": 0.0,
+            "end_time_s": 0.467287,
+            "waypoints": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.6,
+                0.655,
+                0.08
+              ]
+            ]
+          },
+          {
+            "segment_id": "scene_base_native_feasibility_00_00:arc_detour:1",
+            "archetype": "arc_detour",
+            "start_time_s": 0.467287,
+            "end_time_s": 0.796007,
+            "waypoints": [
+              [
+                0.6,
+                0.655,
+                0.08
+              ],
+              [
+                1.2,
+                0.82,
+                0.0
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "task": {
+        "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+        "scene_id": "cluttered_lane__steady",
+        "pick_point": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "place_point": [
+          1.2,
+          0.82,
+          0.0
+        ],
+        "object_diameter_m": 0.085,
+        "object_mass_kg": 0.225,
+        "scene_obstacles": [
+          {
+            "id": "capsule_lane_barrier_00",
+            "type": "capsule",
+            "center": [
+              0.7904,
+              0.4512,
+              0.2352
+            ],
+            "radius_m": 0.04136,
+            "start_pt": [
+              0.608,
+              0.376,
+              0.2352
+            ],
+            "end_pt": [
+              0.9728,
+              0.5264,
+              0.2352
+            ]
+          },
+          {
+            "id": "secondary_scene_obstacle_00_n",
+            "type": "sphere",
+            "center": [
+              0.456,
+              0.3008,
+              0.252
+            ],
+            "radius_m": 0.06016
+          }
+        ]
+      },
+      "planner_mode": "task_native",
+      "candidate_count": 39,
+      "selected_plan": {
+        "feasible": true,
+        "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+        "archetype": "arc_detour",
+        "planner_mode": "task_native",
+        "total_time_s": 0.787211,
+        "path_length_m": 1.494553,
+        "energy_proxy": 2.352013,
+        "clearance_margin": 0.044729,
+        "scene_obstacle_count": 2,
+        "scene_direct_path_blocked": false,
+        "scene_detour_required": true,
+        "scene_obstacle_pressure": 0.4628,
+        "constraining_geometry_id": "capsule_lane_barrier_00",
+        "constraining_geometry_type": "capsule",
+        "refinement_tier": "topology_only",
+        "refined_from_archetype": "arc_detour",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimized_from_archetype": "",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "shared_volume_exposure": 0.29372,
+        "local_zone_exposure": 0.412976,
+        "segments": [
+          {
+            "segment_id": "cluttered_lane__steady_native_feasibility_00_00:arc_detour:0",
+            "archetype": "arc_detour",
+            "start_time_s": 0.0,
+            "end_time_s": 0.340142,
+            "waypoints": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.6,
+                0.225,
+                0.08
+              ]
+            ]
+          },
+          {
+            "segment_id": "cluttered_lane__steady_native_feasibility_00_00:arc_detour:1",
+            "archetype": "arc_detour",
+            "start_time_s": 0.340142,
+            "end_time_s": 0.787211,
+            "waypoints": [
+              [
+                0.6,
+                0.225,
+                0.08
+              ],
+              [
+                1.2,
+                0.82,
+                0.0
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "task": {
+        "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+        "scene_id": "asymmetric_lane__source_loaded",
+        "pick_point": [
+          0.0,
+          0.06,
+          0.0
+        ],
+        "place_point": [
+          1.2,
+          0.76,
+          0.0
+        ],
+        "object_diameter_m": 0.085,
+        "object_mass_kg": 0.225,
+        "scene_obstacles": [
+          {
+            "id": "polygon_prism_gate_01_p__source_loaded",
+            "type": "polygon_prism",
+            "center": [
+              0.6184,
+              0.6384,
+              0.1496
+            ],
+            "radius_m": 0.186331,
+            "vertices_xy": [
+              [
+                0.436,
+                0.60033
+              ],
+              [
+                0.65488,
+                0.59187
+              ],
+              [
+                0.8008,
+                0.6384
+              ],
+              [
+                0.64576,
+                0.68493
+              ],
+              [
+                0.45424,
+                0.66801
+              ]
+            ],
+            "z_min_m": 0.0896,
+            "z_max_m": 0.2096
+          }
+        ]
+      },
+      "planner_mode": "task_native",
+      "candidate_count": 39,
+      "selected_plan": null
+    },
+    {
+      "task": {
+        "task_id": "stress__destination_loaded_native_feasibility_00_00",
+        "scene_id": "stress__destination_loaded",
+        "pick_point": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "place_point": [
+          1.2,
+          0.86,
+          0.0
+        ],
+        "object_diameter_m": 0.085,
+        "object_mass_kg": 0.225,
+        "scene_obstacles": [
+          {
+            "id": "compound_lane_chicane_02__destination_loaded",
+            "type": "compound",
+            "center": [
+              0.8404,
+              0.4332,
+              0.2128
+            ],
+            "radius_m": 0.0,
+            "children": [
+              {
+                "id": "compound_box_02__destination_loaded",
+                "type": "box",
+                "center": [
+                  0.9012,
+                  0.3768,
+                  0.2128
+                ],
+                "radius_m": 0.0,
+                "half_extents_m": [
+                  0.1216,
+                  0.0658,
+                  0.0448
+                ]
+              },
+              {
+                "id": "compound_capsule_02__destination_loaded",
+                "type": "capsule",
+                "center": [
+                  0.7796,
+                  0.4896,
+                  0.2128
+                ],
+                "radius_m": 0.03384,
+                "start_pt": [
+                  0.6276,
+                  0.4144,
+                  0.2128
+                ],
+                "end_pt": [
+                  0.9316,
+                  0.5272,
+                  0.2128
+                ]
+              }
+            ]
+          },
+          {
+            "id": "secondary_scene_obstacle_03_n__destination_loaded",
+            "type": "sphere",
+            "center": [
+              0.806,
+              0.2774,
+              0.252
+            ],
+            "radius_m": 0.06016
+          }
+        ]
+      },
+      "planner_mode": "task_native",
+      "candidate_count": 39,
+      "selected_plan": {
+        "feasible": true,
+        "task_id": "stress__destination_loaded_native_feasibility_00_00",
+        "archetype": "arc_detour",
+        "planner_mode": "task_native",
+        "total_time_s": 0.801674,
+        "path_length_m": 1.53518,
+        "energy_proxy": 2.410904,
+        "clearance_margin": 0.107708,
+        "scene_obstacle_count": 2,
+        "scene_direct_path_blocked": false,
+        "scene_detour_required": true,
+        "scene_obstacle_pressure": 0.477393,
+        "constraining_geometry_id": "compound_capsule_02__destination_loaded",
+        "constraining_geometry_type": "capsule",
+        "refinement_tier": "topology_only",
+        "refined_from_archetype": "arc_detour",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimized_from_archetype": "",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "shared_volume_exposure": 0.292261,
+        "local_zone_exposure": 0.411809,
+        "segments": [
+          {
+            "segment_id": "stress__destination_loaded_native_feasibility_00_00:arc_detour:0",
+            "archetype": "arc_detour",
+            "start_time_s": 0.0,
+            "end_time_s": 0.469583,
+            "waypoints": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.6,
+                0.665,
+                0.08
+              ]
+            ]
+          },
+          {
+            "segment_id": "stress__destination_loaded_native_feasibility_00_00:arc_detour:1",
+            "archetype": "arc_detour",
+            "start_time_s": 0.469583,
+            "end_time_s": 0.801674,
+            "waypoints": [
+              [
+                0.6,
+                0.665,
+                0.08
+              ],
+              [
+                1.2,
+                0.86,
+                0.0
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

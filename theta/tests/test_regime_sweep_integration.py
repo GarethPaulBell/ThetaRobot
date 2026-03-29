@@ -36,6 +36,7 @@ class RegimeSweepIntegrationTests(unittest.TestCase):
             self.assertIn("cross_rate_summary", payload)
             self.assertIn("primary_selection", payload)
             self.assertEqual(len(payload["cross_rate_summary"]["rate_summaries"]), 3)
+            self.assertIn("benchmark_targets", payload["cross_rate_summary"])
             for row in payload["cross_rate_summary"]["rate_summaries"]:
                 self.assertIn(row["regime_label"], {"contested", "edge", "stress"})
                 self.assertIn("global_best", row)

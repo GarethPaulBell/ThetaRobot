@@ -16,6 +16,10 @@ def write_regime_report(
     rate_rows = list(cross_rate_summary.get("rate_summaries", []))
     dominance_rows = list(cross_rate_summary.get("score_dominance_by_rate", []))
     selected_rate = selection_result.get("selected_rate_fruit_per_s")
+    benchmark_targets = cross_rate_summary.get("benchmark_targets", {})
+    declared_primary = benchmark_targets.get("primary_comparative_target_fruit_per_s")
+    declared_stretch = benchmark_targets.get("engineering_stretch_target_fruit_per_s")
+    declared_stress = benchmark_targets.get("stress_target_fruit_per_s")
     regimes = [row.get("regime_label") for row in rate_rows]
     regime_counts = {
         label: regimes.count(label)
@@ -37,6 +41,12 @@ def write_regime_report(
         "- Evaluated arrival rates: "
         + ", ".join(f"`{row['arrival_rate_fruit_per_s']}`" for row in rate_rows)
     )
+    if declared_primary is not None:
+        lines.append(f"- Declared primary comparative target: `{declared_primary}` fruit/s")
+    if declared_stretch is not None:
+        lines.append(f"- Declared engineering stretch target: `{declared_stretch}` fruit/s")
+    if declared_stress is not None:
+        lines.append(f"- Declared stress target: `{declared_stress}` fruit/s")
     lines.append("")
     lines.append("## Executive Summary")
     lines.append("")
@@ -45,6 +55,13 @@ def write_regime_report(
         lines.append(
             f"- Primary comparative benchmark selected at `{selected_rate}` fruit/s (`{selected_label}`)."
         )
+        if declared_primary is not None and abs(float(selected_rate) - float(declared_primary)) <= 1e-9:
+            lines.append("- The selected comparative benchmark matches the declared primary comparative target.")
+        elif declared_primary is not None:
+            lines.append(
+                f"- The selected comparative benchmark differs from the declared primary comparative target "
+                f"of `{declared_primary}` fruit/s."
+            )
         lines.append(f"- Selection rationale: `{selection_result.get('rationale')}`")
     else:
         lines.append("- No primary comparative benchmark rate qualified.")
@@ -74,6 +91,20 @@ def write_regime_report(
             lines.append(
                 f"- Comparative benchmark: `{selected_rate}` fruit/s, top family "
                 f"`{comparative_row.get('top_family')}`, regime `{comparative_row.get('regime_label')}`."
+            )
+    if declared_stretch is not None:
+        stretch_row = next(
+            (
+                row
+                for row in rate_rows
+                if abs(float(row.get("arrival_rate_fruit_per_s", -1.0)) - float(declared_stretch)) <= 1e-9
+            ),
+            None,
+        )
+        if stretch_row:
+            lines.append(
+                f"- Engineering stretch target: `{declared_stretch}` fruit/s, top family "
+                f"`{stretch_row.get('top_family')}`, regime `{stretch_row.get('regime_label')}`."
             )
     if stress_eight:
         lines.append(

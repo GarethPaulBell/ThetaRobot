@@ -1,0 +1,172 @@
+{
+  "saved_at_utc": "2026-03-21T23:57:02.959228+00:00",
+  "candidate_id": "s11_g009_gantry_tall_clearance",
+  "genotype_id": "gantry_tall_clearance",
+  "family": "gantry_multi_head",
+  "seed": 11,
+  "task_count": 2,
+  "tasks": [
+    {
+      "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+      "scene_id": "asymmetric_lane__source_loaded",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 4.331683,
+      "nominal_start_time_s": 16.828648,
+      "resolved_start_time_s": 16.909279,
+      "nominal_plan": {
+        "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+        "archetype": "brake_and_yield",
+        "planner_mode": "task_native",
+        "total_time_s": 1.427468,
+        "clearance_margin": 0.0017,
+        "scene_detour_required": true,
+        "scene_direct_path_blocked": true,
+        "scene_obstacle_pressure": 0.408391,
+        "constraining_geometry_id": "polygon_prism_gate_01_p__source_loaded",
+        "constraining_geometry_type": "polygon_prism",
+        "refinement_tier": "topology_only",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "segment_count": 2
+      },
+      "executed_plan": {
+        "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+        "archetype": "brake_and_yield",
+        "planner_mode": "task_native",
+        "total_time_s": 1.427468,
+        "clearance_margin": 0.0017,
+        "scene_detour_required": true,
+        "scene_direct_path_blocked": true,
+        "scene_obstacle_pressure": 0.408391,
+        "constraining_geometry_id": "polygon_prism_gate_01_p__source_loaded",
+        "constraining_geometry_type": "polygon_prism",
+        "refinement_tier": "topology_only",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "segment_count": 2
+      },
+      "execution": {
+        "perturbed": true,
+        "start_time_s": 16.909279,
+        "actual_service_time_s": 1.632867,
+        "latency_s": 0.044231,
+        "arrival_delay_s": 0.0364,
+        "retry_count": 1,
+        "retry_delay_s": 0.0,
+        "recovery_delay_s": 0.173601,
+        "occupancy_recovery_delay_s": 0.0,
+        "recovery_event": true,
+        "replan_event": true,
+        "failure_event": true,
+        "skipped": true,
+        "state_error_norm_m": 0.008486,
+        "grasp_error_norm_m": 0.009925,
+        "place_error_norm_m": 0.013066,
+        "state_error_vector_m": [
+          -0.008345,
+          -0.001418,
+          0.000604
+        ],
+        "grasp_error_vector_m": [
+          0.006438,
+          -0.000351,
+          -0.007545
+        ],
+        "place_error_vector_m": [
+          0.006183,
+          -0.010463,
+          0.004798
+        ],
+        "response_scale": 1.022276,
+        "recovery_action": "local_replan",
+        "recovery_attempt_count": 1,
+        "optimization_replan_used": false
+      }
+    },
+    {
+      "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+      "scene_id": "asymmetric_lane__source_loaded",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 21.842817,
+      "nominal_start_time_s": 75.453425,
+      "resolved_start_time_s": 75.494309,
+      "nominal_plan": {
+        "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+        "archetype": "brake_and_yield",
+        "planner_mode": "task_native",
+        "total_time_s": 1.427468,
+        "clearance_margin": 0.0017,
+        "scene_detour_required": true,
+        "scene_direct_path_blocked": true,
+        "scene_obstacle_pressure": 0.408391,
+        "constraining_geometry_id": "polygon_prism_gate_01_p__source_loaded",
+        "constraining_geometry_type": "polygon_prism",
+        "refinement_tier": "topology_only",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "segment_count": 2
+      },
+      "executed_plan": {
+        "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+        "archetype": "brake_and_yield",
+        "planner_mode": "task_native",
+        "total_time_s": 1.427468,
+        "clearance_margin": 0.0017,
+        "scene_detour_required": true,
+        "scene_direct_path_blocked": true,
+        "scene_obstacle_pressure": 0.408391,
+        "constraining_geometry_id": "polygon_prism_gate_01_p__source_loaded",
+        "constraining_geometry_type": "polygon_prism",
+        "refinement_tier": "topology_only",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "segment_count": 2
+      },
+      "execution": {
+        "perturbed": true,
+        "start_time_s": 75.494309,
+        "actual_service_time_s": 1.803601,
+        "latency_s": 0.037108,
+        "arrival_delay_s": 0.003776,
+        "retry_count": 1,
+        "retry_delay_s": 0.0,
+        "recovery_delay_s": 0.267298,
+        "occupancy_recovery_delay_s": 0.0,
+        "recovery_event": true,
+        "replan_event": true,
+        "failure_event": true,
+        "skipped": true,
+        "state_error_norm_m": 0.007927,
+        "grasp_error_norm_m": 0.012483,
+        "place_error_norm_m": 0.01143,
+        "state_error_vector_m": [
+          -0.006403,
+          -0.002345,
+          0.004043
+        ],
+        "grasp_error_vector_m": [
+          0.002226,
+          -0.011477,
+          -0.004375
+        ],
+        "place_error_vector_m": [
+          -0.006858,
+          -0.009021,
+          -0.001491
+        ],
+        "response_scale": 1.076243,
+        "recovery_action": "local_replan",
+        "recovery_attempt_count": 1,
+        "optimization_replan_used": false
+      }
+    }
+  ]
+}

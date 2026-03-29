@@ -1,0 +1,392 @@
+{
+  "saved_at_utc": "2026-03-22T00:14:00.914004+00:00",
+  "seed": 11,
+  "candidate_id": "s11_g007_baseline_gantry_multi_head",
+  "genotype_id": "baseline_gantry_multi_head",
+  "family": "gantry_multi_head",
+  "rejection_reason": "insufficient_source_access",
+  "reachability_stage": "task_native_reject",
+  "dynamic_infeasible_reason": null,
+  "tasks": [
+    {
+      "task_id": "scene_base_native_feasibility_00_00",
+      "scene_id": "scene_base",
+      "pick_point": [
+        0.85,
+        0.35,
+        0.425
+      ],
+      "place_point": [
+        8.9,
+        -0.6,
+        0.45
+      ],
+      "object_diameter_m": 0.085,
+      "object_mass_kg": 0.225,
+      "scene_obstacles": []
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_01",
+      "scene_id": "scene_base",
+      "pick_point": [
+        0.85,
+        0.35,
+        0.425
+      ],
+      "place_point": [
+        8.9,
+        -0.6,
+        0.55
+      ],
+      "object_diameter_m": 0.085,
+      "object_mass_kg": 0.225,
+      "scene_obstacles": []
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_02",
+      "scene_id": "scene_base",
+      "pick_point": [
+        0.85,
+        0.35,
+        0.425
+      ],
+      "place_point": [
+        8.9,
+        -0.4,
+        0.45
+      ],
+      "object_diameter_m": 0.085,
+      "object_mass_kg": 0.225,
+      "scene_obstacles": []
+    },
+    {
+      "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+      "scene_id": "cluttered_lane__steady",
+      "pick_point": [
+        0.85,
+        0.35,
+        0.425
+      ],
+      "place_point": [
+        8.9,
+        -0.6,
+        0.45
+      ],
+      "object_diameter_m": 0.085,
+      "object_mass_kg": 0.225,
+      "scene_obstacles": [
+        {
+          "id": "capsule_lane_barrier_00",
+          "type": "capsule",
+          "center": [
+            5.2,
+            -0.04,
+            0.84
+          ],
+          "radius_m": 0.088,
+          "start_pt": [
+            4.0,
+            -0.2,
+            0.84
+          ],
+          "end_pt": [
+            6.4,
+            0.12,
+            0.84
+          ]
+        },
+        {
+          "id": "secondary_scene_obstacle_00_n",
+          "type": "sphere",
+          "center": [
+            3.0,
+            -0.36,
+            0.9
+          ],
+          "radius_m": 0.128
+        }
+      ]
+    }
+  ],
+  "reachability": {
+    "feasible": false,
+    "reason": "insufficient_source_access",
+    "evaluation_stage": "task_native_reject",
+    "model_kind": "task_native",
+    "envelope_score": 0.433333,
+    "source_access_ratio": 0.0,
+    "destination_access_ratio": 1.0,
+    "corridor_overlap_ratio": 0.666667,
+    "packaging_loss_ratio": 0.952251
+  },
+  "trajectory_debug": [
+    {
+      "task_id": "scene_base_native_feasibility_00_00",
+      "candidate_count": 15,
+      "selected_plan": {
+        "feasible": true,
+        "task_id": "scene_base_native_feasibility_00_00",
+        "archetype": "brake_and_yield",
+        "planner_mode": "task_native",
+        "total_time_s": 4.189807,
+        "path_length_m": 8.105939,
+        "energy_proxy": 9.304328,
+        "clearance_margin": 0.03,
+        "scene_obstacle_count": 0,
+        "scene_direct_path_blocked": false,
+        "scene_detour_required": false,
+        "scene_obstacle_pressure": 0.0,
+        "constraining_geometry_id": "",
+        "constraining_geometry_type": "",
+        "refinement_tier": "topology_only",
+        "refined_from_archetype": "brake_and_yield",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimized_from_archetype": "",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "shared_volume_exposure": 0.18,
+        "local_zone_exposure": 0.36,
+        "segments": [
+          {
+            "segment_id": "scene_base_native_feasibility_00_00:brake_and_yield:0",
+            "archetype": "brake_and_yield",
+            "start_time_s": 0.0,
+            "end_time_s": 2.094924,
+            "waypoints": [
+              [
+                0.85,
+                0.35,
+                0.425
+              ],
+              [
+                4.875,
+                -0.125,
+                0.45
+              ]
+            ]
+          },
+          {
+            "segment_id": "scene_base_native_feasibility_00_00:brake_and_yield:1",
+            "archetype": "brake_and_yield",
+            "start_time_s": 2.094924,
+            "end_time_s": 4.189807,
+            "waypoints": [
+              [
+                4.875,
+                -0.125,
+                0.45
+              ],
+              [
+                8.9,
+                -0.6,
+                0.45
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_01",
+      "candidate_count": 15,
+      "selected_plan": {
+        "feasible": true,
+        "task_id": "scene_base_native_feasibility_00_01",
+        "archetype": "brake_and_yield",
+        "planner_mode": "task_native",
+        "total_time_s": 4.190614,
+        "path_length_m": 8.107789,
+        "energy_proxy": 9.306288,
+        "clearance_margin": 0.03,
+        "scene_obstacle_count": 0,
+        "scene_direct_path_blocked": false,
+        "scene_detour_required": false,
+        "scene_obstacle_pressure": 0.0,
+        "constraining_geometry_id": "",
+        "constraining_geometry_type": "",
+        "refinement_tier": "topology_only",
+        "refined_from_archetype": "brake_and_yield",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimized_from_archetype": "",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "shared_volume_exposure": 0.18,
+        "local_zone_exposure": 0.36,
+        "segments": [
+          {
+            "segment_id": "scene_base_native_feasibility_00_01:brake_and_yield:0",
+            "archetype": "brake_and_yield",
+            "start_time_s": 0.0,
+            "end_time_s": 2.095805,
+            "waypoints": [
+              [
+                0.85,
+                0.35,
+                0.425
+              ],
+              [
+                4.875,
+                -0.125,
+                0.55
+              ]
+            ]
+          },
+          {
+            "segment_id": "scene_base_native_feasibility_00_01:brake_and_yield:1",
+            "archetype": "brake_and_yield",
+            "start_time_s": 2.095805,
+            "end_time_s": 4.190614,
+            "waypoints": [
+              [
+                4.875,
+                -0.125,
+                0.55
+              ],
+              [
+                8.9,
+                -0.6,
+                0.55
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_02",
+      "candidate_count": 15,
+      "selected_plan": {
+        "feasible": true,
+        "task_id": "scene_base_native_feasibility_00_02",
+        "archetype": "brake_and_yield",
+        "planner_mode": "task_native",
+        "total_time_s": 4.180653,
+        "path_length_m": 8.08494,
+        "energy_proxy": 9.282072,
+        "clearance_margin": 0.03,
+        "scene_obstacle_count": 0,
+        "scene_direct_path_blocked": false,
+        "scene_detour_required": false,
+        "scene_obstacle_pressure": 0.0,
+        "constraining_geometry_id": "",
+        "constraining_geometry_type": "",
+        "refinement_tier": "topology_only",
+        "refined_from_archetype": "brake_and_yield",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimized_from_archetype": "",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "shared_volume_exposure": 0.18,
+        "local_zone_exposure": 0.36,
+        "segments": [
+          {
+            "segment_id": "scene_base_native_feasibility_00_02:brake_and_yield:0",
+            "archetype": "brake_and_yield",
+            "start_time_s": 0.0,
+            "end_time_s": 2.090347,
+            "waypoints": [
+              [
+                0.85,
+                0.35,
+                0.425
+              ],
+              [
+                4.875,
+                -0.025,
+                0.45
+              ]
+            ]
+          },
+          {
+            "segment_id": "scene_base_native_feasibility_00_02:brake_and_yield:1",
+            "archetype": "brake_and_yield",
+            "start_time_s": 2.090347,
+            "end_time_s": 4.180653,
+            "waypoints": [
+              [
+                4.875,
+                -0.025,
+                0.45
+              ],
+              [
+                8.9,
+                -0.4,
+                0.45
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+      "candidate_count": 39,
+      "selected_plan": {
+        "feasible": true,
+        "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+        "archetype": "brake_and_yield",
+        "planner_mode": "task_native",
+        "total_time_s": 4.234507,
+        "path_length_m": 8.208481,
+        "energy_proxy": 9.413166,
+        "clearance_margin": 0.141438,
+        "scene_obstacle_count": 2,
+        "scene_direct_path_blocked": false,
+        "scene_detour_required": true,
+        "scene_obstacle_pressure": 0.736571,
+        "constraining_geometry_id": "secondary_scene_obstacle_00_n",
+        "constraining_geometry_type": "sphere",
+        "refinement_tier": "clearance_refined",
+        "refined_from_archetype": "brake_and_yield",
+        "refinement_iteration": 2,
+        "optimization_tier": "none",
+        "optimized_from_archetype": "",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "shared_volume_exposure": 0.110537,
+        "local_zone_exposure": 0.33,
+        "segments": [
+          {
+            "segment_id": "cluttered_lane__steady_native_feasibility_00_00:brake_and_yield:0",
+            "archetype": "brake_and_yield",
+            "start_time_s": 0.0,
+            "end_time_s": 2.156003,
+            "waypoints": [
+              [
+                0.85,
+                0.35,
+                0.425
+              ],
+              [
+                4.875,
+                -0.772125,
+                0.51
+              ]
+            ]
+          },
+          {
+            "segment_id": "cluttered_lane__steady_native_feasibility_00_00:brake_and_yield:1",
+            "archetype": "brake_and_yield",
+            "start_time_s": 2.156003,
+            "end_time_s": 4.234507,
+            "waypoints": [
+              [
+                4.875,
+                -0.772125,
+                0.51
+              ],
+              [
+                8.9,
+                -0.6,
+                0.45
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

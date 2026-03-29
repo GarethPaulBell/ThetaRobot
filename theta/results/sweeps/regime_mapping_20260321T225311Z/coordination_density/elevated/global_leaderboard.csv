@@ -1,0 +1,15 @@
+rank,candidate_id,genotype_id,family,seed,throughput,capex,complexity,conflict_penalty,architecture_pareto_score,score,utility_score
+1,s11_g012_rod_triple_fastlane,rod_triple_fastlane,rod_link_grabber_array,11,2.0,35906.03,12.948538,0.398483,-0.089761,-37992.8835,-2.070007
+2,s11_g011_rod_dual_longstroke,rod_dual_longstroke,rod_link_grabber_array,11,1.8,27274.778,8.876525,0.340629,0.242749,-45694.8359,-1.127664
+3,s11_g014_rod_rail_assist_dual,rod_rail_assist_dual,rod_link_grabber_array,11,1.833333,31907.596,10.479953,0.35813,0.158691,-48872.4166,-1.534823
+4,s11_g013_rod_fixedpoint_widearc,rod_fixedpoint_widearc,rod_link_grabber_array,11,1.533333,26139.528,8.814994,0.367945,0.095703,-88106.9124,-1.432445
+5,s11_g002_cartesian_wide_clearance,cartesian_wide_clearance,cartesian_multi_arm,11,1.133333,29655.472,11.433207,0.399404,-0.771544,-130703.8535,-2.553432
+6,s11_g000_cartesian_baseline_nominal,cartesian_baseline_nominal,cartesian_multi_arm,11,1.2,35938.312917,14.899337,0.388555,-1.003651,-132789.362817,-3.337883
+7,s11_g004_cartesian_fast_dual_grip,cartesian_fast_dual_grip,cartesian_multi_arm,11,1.133333,31722.329,13.009397,0.400813,-0.882824,-134814.0885,-2.952365
+8,s11_g001_cartesian_dense_dual_grip,cartesian_dense_dual_grip,cartesian_multi_arm,11,1.133333,31657.8,13.008261,0.39827,-0.862188,-134826.6526,-2.94693
+9,s11_g003_cartesian_tall_clearance,cartesian_tall_clearance,cartesian_multi_arm,11,1.166667,29527.16,12.390512,0.451492,-0.789316,-147089.0117,-2.863472
+10,s11_g005_gantry_compact_dual,gantry_compact_dual,gantry_multi_head,11,0.566667,16594.1319,6.552535,0.278594,-0.392115,-198569.8824,-1.645249
+11,s11_g006_gantry_wide_clearance,gantry_wide_clearance,gantry_multi_head,11,0.566667,18166.451583,7.223757,0.278732,-0.509663,-201054.033483,-1.814903
+12,s11_g008_gantry_dense_heads,gantry_dense_heads,gantry_multi_head,11,0.566667,19418.892744,8.353547,0.280545,-0.537674,-203634.501144,-2.102229
+13,s11_g009_gantry_tall_clearance,gantry_tall_clearance,gantry_multi_head,11,0.5,18801.380861,10.089591,0.329412,-0.643293,-255889.590561,-2.700023
+14,s11_g010_baseline_rod_link_array,baseline_rod_link_array,rod_link_grabber_array,11,0.366667,57613.268,18.385806,0.441039,-5.824268,-359354.5717,-5.169476

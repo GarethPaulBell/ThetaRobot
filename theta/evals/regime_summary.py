@@ -14,6 +14,19 @@ def classification_thresholds(scoring_cfg: dict[str, Any]) -> dict[str, float]:
     }
 
 
+def benchmark_targets(scoring_cfg: dict[str, Any]) -> dict[str, float | None]:
+    cfg = scoring_cfg.get("regime_analysis", {}).get("benchmark_targets", {})
+    return {
+        "primary_comparative_target_fruit_per_s": _optional_float(
+            cfg.get("primary_comparative_target_fruit_per_s")
+        ),
+        "engineering_stretch_target_fruit_per_s": _optional_float(
+            cfg.get("engineering_stretch_target_fruit_per_s")
+        ),
+        "stress_target_fruit_per_s": _optional_float(cfg.get("stress_target_fruit_per_s")),
+    }
+
+
 def classify_regime(
     family_best_metrics: dict[str, dict[str, Any]],
     thresholds: dict[str, float],
@@ -69,6 +82,7 @@ def build_cross_rate_frontier_summary(
     scoring_cfg: dict[str, Any],
 ) -> dict[str, Any]:
     thresholds = classification_thresholds(scoring_cfg)
+    targets = benchmark_targets(scoring_cfg)
     per_rate: list[dict[str, Any]] = []
     score_dominance_rows: list[dict[str, Any]] = []
     for summary in sorted(rate_summaries, key=lambda item: float(item["effective_arrival_rate_fruit_per_s"])):
@@ -137,6 +151,7 @@ def build_cross_rate_frontier_summary(
         "rate_summaries": per_rate,
         "score_dominance_by_rate": score_dominance_rows,
         "classification_thresholds": thresholds,
+        "benchmark_targets": targets,
     }
 
 
@@ -231,3 +246,9 @@ def _evaluated_counts(global_leaderboard: list[dict[str, Any]]) -> dict[str, int
         family = row["candidate"]["family"]
         counts[family] = counts.get(family, 0) + 1
     return counts
+
+
+def _optional_float(value: Any) -> float | None:
+    if value is None:
+        return None
+    return round(float(value), 6)

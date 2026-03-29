@@ -1,0 +1,9 @@
+{
+  "saved_at_utc": "2026-03-22T00:05:56.759167+00:00",
+  "candidate_id": "s51_g013_rod_fixedpoint_widearc",
+  "genotype_id": "rod_fixedpoint_widearc",
+  "seed": 51,
+  "evaluation_mode": "native_mode",
+  "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\summary.json",
+  "seed_run_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\seed_51\\run.json"
+}

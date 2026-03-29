@@ -1,0 +1,91 @@
+{
+  "saved_at_utc": "2026-03-21T22:54:38.052334+00:00",
+  "candidate_id": "s11_g009_gantry_tall_clearance",
+  "genotype_id": "gantry_tall_clearance",
+  "family": "gantry_multi_head",
+  "seed": 11,
+  "task_count": 1,
+  "tasks": [
+    {
+      "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+      "scene_id": "asymmetric_lane__source_loaded",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 4.991949,
+      "nominal_start_time_s": 36.553431,
+      "resolved_start_time_s": 36.590728,
+      "nominal_plan": {
+        "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+        "archetype": "brake_and_yield",
+        "planner_mode": "task_native",
+        "total_time_s": 1.427468,
+        "clearance_margin": 0.0017,
+        "scene_detour_required": true,
+        "scene_direct_path_blocked": true,
+        "scene_obstacle_pressure": 0.408391,
+        "constraining_geometry_id": "polygon_prism_gate_01_p__source_loaded",
+        "constraining_geometry_type": "polygon_prism",
+        "refinement_tier": "topology_only",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "segment_count": 2
+      },
+      "executed_plan": {
+        "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+        "archetype": "brake_and_yield",
+        "planner_mode": "task_native",
+        "total_time_s": 1.427468,
+        "clearance_margin": 0.0017,
+        "scene_detour_required": true,
+        "scene_direct_path_blocked": true,
+        "scene_obstacle_pressure": 0.408391,
+        "constraining_geometry_id": "polygon_prism_gate_01_p__source_loaded",
+        "constraining_geometry_type": "polygon_prism",
+        "refinement_tier": "topology_only",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "segment_count": 2
+      },
+      "execution": {
+        "perturbed": true,
+        "start_time_s": 36.590728,
+        "actual_service_time_s": 1.818083,
+        "latency_s": 0.020323,
+        "arrival_delay_s": 0.016974,
+        "retry_count": 1,
+        "retry_delay_s": 0.0,
+        "recovery_delay_s": 0.260029,
+        "occupancy_recovery_delay_s": 0.0,
+        "recovery_event": true,
+        "replan_event": true,
+        "failure_event": true,
+        "skipped": true,
+        "state_error_norm_m": 0.007411,
+        "grasp_error_norm_m": 0.005909,
+        "place_error_norm_m": 0.008845,
+        "state_error_vector_m": [
+          -0.002621,
+          0.003688,
+          0.00587
+        ],
+        "grasp_error_vector_m": [
+          -0.004191,
+          0.001361,
+          0.003938
+        ],
+        "place_error_vector_m": [
+          0.008417,
+          -0.001736,
+          -0.002092
+        ],
+        "response_scale": 1.091482,
+        "recovery_action": "local_replan",
+        "recovery_attempt_count": 1,
+        "optimization_replan_used": false
+      }
+    }
+  ]
+}

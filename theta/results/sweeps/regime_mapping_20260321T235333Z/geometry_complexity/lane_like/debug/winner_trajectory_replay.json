@@ -1,0 +1,94 @@
+{
+  "saved_at_utc": "2026-03-22T00:05:56.761161+00:00",
+  "candidate_id": "s51_g013_rod_fixedpoint_widearc",
+  "genotype_id": "rod_fixedpoint_widearc",
+  "family": "rod_link_grabber_array",
+  "planner_mode": "task_native",
+  "task_count": 1,
+  "tasks": [
+    {
+      "task": {
+        "task_id": "scene_base_native_feasibility_00_00",
+        "scene_id": "scene_base",
+        "pick_point": [
+          0.08,
+          0.16,
+          0.14
+        ],
+        "place_point": [
+          1.22,
+          0.88,
+          0.14
+        ],
+        "object_diameter_m": 0.085,
+        "object_mass_kg": 0.225,
+        "scene_obstacles": []
+      },
+      "planner_mode": "task_native",
+      "candidate_count": 15,
+      "selected_plan": {
+        "feasible": true,
+        "task_id": "scene_base_native_feasibility_00_00",
+        "archetype": "arc_detour",
+        "planner_mode": "task_native",
+        "total_time_s": 0.760459,
+        "path_length_m": 1.419407,
+        "energy_proxy": 2.243142,
+        "clearance_margin": 0.03,
+        "scene_obstacle_count": 0,
+        "scene_direct_path_blocked": false,
+        "scene_detour_required": false,
+        "scene_obstacle_pressure": 0.0,
+        "constraining_geometry_id": "",
+        "constraining_geometry_type": "",
+        "refinement_tier": "topology_only",
+        "refined_from_archetype": "arc_detour",
+        "refinement_iteration": 0,
+        "optimization_tier": "none",
+        "optimized_from_archetype": "",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "shared_volume_exposure": 0.34,
+        "local_zone_exposure": 0.45,
+        "segments": [
+          {
+            "segment_id": "scene_base_native_feasibility_00_00:arc_detour:0",
+            "archetype": "arc_detour",
+            "start_time_s": 0.0,
+            "end_time_s": 0.315006,
+            "waypoints": [
+              [
+                0.08,
+                0.16,
+                0.14
+              ],
+              [
+                0.65,
+                0.28,
+                0.22
+              ]
+            ]
+          },
+          {
+            "segment_id": "scene_base_native_feasibility_00_00:arc_detour:1",
+            "archetype": "arc_detour",
+            "start_time_s": 0.315006,
+            "end_time_s": 0.760459,
+            "waypoints": [
+              [
+                0.65,
+                0.28,
+                0.22
+              ],
+              [
+                1.22,
+                0.88,
+                0.14
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

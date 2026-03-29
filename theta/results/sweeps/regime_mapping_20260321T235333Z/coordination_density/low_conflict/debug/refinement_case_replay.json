@@ -1,0 +1,182 @@
+{
+  "saved_at_utc": "2026-03-22T00:11:49.511311+00:00",
+  "candidate_id": "s51_g013_rod_fixedpoint_widearc",
+  "genotype_id": "rod_fixedpoint_widearc",
+  "family": "rod_link_grabber_array",
+  "task_count": 1,
+  "tasks": [
+    {
+      "task": {
+        "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+        "scene_id": "asymmetric_lane__source_loaded",
+        "pick_point": [
+          0.08,
+          0.22,
+          0.14
+        ],
+        "place_point": [
+          1.22,
+          0.82,
+          0.14
+        ],
+        "object_diameter_m": 0.085,
+        "object_mass_kg": 0.225,
+        "scene_obstacles": [
+          {
+            "id": "polygon_prism_gate_01_p__source_loaded",
+            "type": "polygon_prism",
+            "center": [
+              0.6604,
+              0.7044,
+              0.1768
+            ],
+            "radius_m": 0.198911,
+            "vertices_xy": [
+              [
+                0.466,
+                0.66228
+              ],
+              [
+                0.69928,
+                0.65292
+              ],
+              [
+                0.8548,
+                0.7044
+              ],
+              [
+                0.68956,
+                0.75588
+              ],
+              [
+                0.48544,
+                0.73716
+              ]
+            ],
+            "z_min_m": 0.1088,
+            "z_max_m": 0.2448
+          }
+        ]
+      },
+      "planner_mode": "task_native",
+      "candidate_count": 39,
+      "selected_plan": {
+        "feasible": true,
+        "task_id": "asymmetric_lane__source_loaded_native_feasibility_00_00",
+        "archetype": "vertical_first",
+        "planner_mode": "task_native",
+        "total_time_s": 1.567264,
+        "path_length_m": 2.58,
+        "energy_proxy": 3.428523,
+        "clearance_margin": 0.0227,
+        "scene_obstacle_count": 1,
+        "scene_direct_path_blocked": true,
+        "scene_detour_required": true,
+        "scene_obstacle_pressure": 0.630022,
+        "constraining_geometry_id": "polygon_prism_gate_01_p__source_loaded",
+        "constraining_geometry_type": "polygon_prism",
+        "refinement_tier": "clearance_refined",
+        "refined_from_archetype": "vertical_first",
+        "refinement_iteration": 2,
+        "optimization_tier": "none",
+        "optimized_from_archetype": "",
+        "optimization_iteration": 0,
+        "optimization_trigger": "none",
+        "shared_volume_exposure": 0.302199,
+        "local_zone_exposure": 0.45,
+        "segments": [
+          {
+            "segment_id": "asymmetric_lane__source_loaded_native_feasibility_00_00:vertical_first:0",
+            "archetype": "vertical_first",
+            "start_time_s": 0.0,
+            "end_time_s": 0.145792,
+            "waypoints": [
+              [
+                0.08,
+                0.22,
+                0.14
+              ],
+              [
+                0.08,
+                0.22,
+                0.38
+              ]
+            ]
+          },
+          {
+            "segment_id": "asymmetric_lane__source_loaded_native_feasibility_00_00:vertical_first:1",
+            "archetype": "vertical_first",
+            "start_time_s": 0.145792,
+            "end_time_s": 0.255136,
+            "waypoints": [
+              [
+                0.08,
+                0.22,
+                0.38
+              ],
+              [
+                0.08,
+                0.04,
+                0.38
+              ]
+            ]
+          },
+          {
+            "segment_id": "asymmetric_lane__source_loaded_native_feasibility_00_00:vertical_first:2",
+            "archetype": "vertical_first",
+            "start_time_s": 0.255136,
+            "end_time_s": 0.947648,
+            "waypoints": [
+              [
+                0.08,
+                0.04,
+                0.38
+              ],
+              [
+                1.22,
+                0.04,
+                0.38
+              ]
+            ]
+          },
+          {
+            "segment_id": "asymmetric_lane__source_loaded_native_feasibility_00_00:vertical_first:3",
+            "archetype": "vertical_first",
+            "start_time_s": 0.947648,
+            "end_time_s": 1.421472,
+            "waypoints": [
+              [
+                1.22,
+                0.04,
+                0.38
+              ],
+              [
+                1.22,
+                0.82,
+                0.38
+              ]
+            ]
+          },
+          {
+            "segment_id": "asymmetric_lane__source_loaded_native_feasibility_00_00:vertical_first:4",
+            "archetype": "vertical_first",
+            "start_time_s": 1.421472,
+            "end_time_s": 1.567264,
+            "waypoints": [
+              [
+                1.22,
+                0.82,
+                0.38
+              ],
+              [
+                1.22,
+                0.82,
+                0.14
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

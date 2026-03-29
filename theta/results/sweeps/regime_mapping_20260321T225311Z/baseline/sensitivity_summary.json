@@ -1,0 +1,633 @@
+{
+  "saved_at_utc": "2026-03-21T22:53:42.207441+00:00",
+  "run_count": 1,
+  "baseline_family": "cartesian_multi_arm",
+  "base_winner_family": "rod_link_grabber_array",
+  "base_regime_label": "contested_but_subtarget",
+  "winner_changed_scenarios": [],
+  "scenario_count": 27,
+  "scenarios": [
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92811.3947,
+      "score_margin_vs_nominal_baseline_mean": 94896.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37892.4588,
+          "winner_capex": 35906.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92811.3947,
+          "score_margin_vs_nominal_baseline": 94896.904017
+        }
+      ],
+      "name": "base",
+      "description": "Current scoring and cost coefficients"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 45008.9976,
+      "score_margin_vs_nominal_baseline_mean": 51094.526917,
+      "winner_target_attainment_fraction_mean": 2.4,
+      "regime_label": "near_target_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g011_rod_dual_longstroke",
+          "winner_score": 26305.1641,
+          "winner_capex": 27274.778,
+          "winner_target_attainment_fraction": 2.4,
+          "winner_shortfall_fraction": 0.0,
+          "score_margin_vs_best_baseline": 45008.9976,
+          "score_margin_vs_nominal_baseline": 51094.526917
+        }
+      ],
+      "name": "throughput_target_x025",
+      "description": "Set throughput target to 25% of base target"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 67009.0176,
+      "score_margin_vs_nominal_baseline_mean": 69094.526917,
+      "winner_target_attainment_fraction_mean": 1.2,
+      "regime_label": "near_target_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g011_rod_dual_longstroke",
+          "winner_score": 26305.1641,
+          "winner_capex": 27274.778,
+          "winner_target_attainment_fraction": 1.2,
+          "winner_shortfall_fraction": 0.0,
+          "score_margin_vs_best_baseline": 67009.0176,
+          "score_margin_vs_nominal_baseline": 69094.526917
+        }
+      ],
+      "name": "throughput_target_x050",
+      "description": "Set throughput target to 50% of base target"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92811.3947,
+      "score_margin_vs_nominal_baseline_mean": 94896.904017,
+      "winner_target_attainment_fraction_mean": 0.888889,
+      "regime_label": "near_target_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": 7107.5412,
+          "winner_capex": 35906.03,
+          "winner_target_attainment_fraction": 0.888889,
+          "winner_shortfall_fraction": 0.111111,
+          "score_margin_vs_best_baseline": 92811.3947,
+          "score_margin_vs_nominal_baseline": 94896.904017
+        }
+      ],
+      "name": "throughput_target_x075",
+      "description": "Set throughput target to 75% of base target"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 53643.1726,
+      "score_margin_vs_nominal_baseline_mean": 58062.026917,
+      "winner_target_attainment_fraction_mean": 1.269841,
+      "regime_label": "near_target_ranking",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g011_rod_dual_longstroke",
+          "winner_score": 33505.1641,
+          "winner_capex": 27274.778,
+          "winner_target_attainment_fraction": 1.269841,
+          "winner_shortfall_fraction": 0.0,
+          "score_margin_vs_best_baseline": 53643.1726,
+          "score_margin_vs_nominal_baseline": 58062.026917
+        }
+      ],
+      "derived_target_fruit_per_s": 1.4175,
+      "name": "observed_contested_regime",
+      "description": "Reweight scoring around an empirically contested throughput band"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92448.93374,
+      "score_margin_vs_nominal_baseline_mean": 95366.314257,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -40998.88944,
+          "winner_capex": 35906.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92448.93374,
+          "score_margin_vs_nominal_baseline": 95366.314257
+        }
+      ],
+      "name": "complexity_weight_up",
+      "description": "Increase complexity_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 93173.85566,
+      "score_margin_vs_nominal_baseline_mean": 94427.493777,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -34786.02816,
+          "winner_capex": 35906.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 93173.85566,
+          "score_margin_vs_nominal_baseline": 94427.493777
+        }
+      ],
+      "name": "complexity_weight_down",
+      "description": "Decrease complexity_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92814.5555,
+      "score_margin_vs_nominal_baseline_mean": 94880.536617,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -38608.2252,
+          "winner_capex": 35906.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92814.5555,
+          "score_margin_vs_nominal_baseline": 94880.536617
+        }
+      ],
+      "name": "conflict_weight_up",
+      "description": "Increase conflict_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92808.2339,
+      "score_margin_vs_nominal_baseline_mean": 94913.271417,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37176.6924,
+          "winner_capex": 35906.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92808.2339,
+          "score_margin_vs_nominal_baseline": 94913.271417
+        }
+      ],
+      "name": "conflict_weight_down",
+      "description": "Decrease conflict_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 95658.6194,
+      "score_margin_vs_nominal_baseline_mean": 97394.343717,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -38412.306,
+          "winner_capex": 35906.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 95658.6194,
+          "score_margin_vs_nominal_baseline": 97394.343717
+        }
+      ],
+      "name": "waiting_time_weight_up",
+      "description": "Increase waiting_time_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 89964.17,
+      "score_margin_vs_nominal_baseline_mean": 92399.464317,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37372.6116,
+          "winner_capex": 35906.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 89964.17,
+          "score_margin_vs_nominal_baseline": 92399.464317
+        }
+      ],
+      "name": "waiting_time_weight_down",
+      "description": "Decrease waiting_time_weight by 20%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92811.3947,
+      "score_margin_vs_nominal_baseline_mean": 95166.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -38702.4588,
+          "winner_capex": 36716.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92811.3947,
+          "score_margin_vs_nominal_baseline": 95166.904017
+        }
+      ],
+      "name": "linear_axis_cost_up",
+      "description": "Increase linear_axis cost by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92811.3947,
+      "score_margin_vs_nominal_baseline_mean": 94626.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37082.4588,
+          "winner_capex": 35096.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92811.3947,
+          "score_margin_vs_nominal_baseline": 94626.904017
+        }
+      ],
+      "name": "linear_axis_cost_down",
+      "description": "Decrease linear_axis cost by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92271.3947,
+      "score_margin_vs_nominal_baseline_mean": 94356.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -38432.4588,
+          "winner_capex": 36446.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92271.3947,
+          "score_margin_vs_nominal_baseline": 94356.904017
+        }
+      ],
+      "name": "rotary_joint_cost_up",
+      "description": "Increase rotary_joint cost by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 93351.3947,
+      "score_margin_vs_nominal_baseline_mean": 95436.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37352.4588,
+          "winner_capex": 35366.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 93351.3947,
+          "score_margin_vs_nominal_baseline": 95436.904017
+        }
+      ],
+      "name": "rotary_joint_cost_down",
+      "description": "Decrease rotary_joint cost by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92653.8947,
+      "score_margin_vs_nominal_baseline_mean": 94791.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -38207.4588,
+          "winner_capex": 36221.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92653.8947,
+          "score_margin_vs_nominal_baseline": 94791.904017
+        }
+      ],
+      "name": "gripper_cost_up",
+      "description": "Increase gripper cost by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92968.8947,
+      "score_margin_vs_nominal_baseline_mean": 95001.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37577.4588,
+          "winner_capex": 35591.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92968.8947,
+          "score_margin_vs_nominal_baseline": 95001.904017
+        }
+      ],
+      "name": "gripper_cost_down",
+      "description": "Decrease gripper cost by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92811.3947,
+      "score_margin_vs_nominal_baseline_mean": 94934.404017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -38004.9588,
+          "winner_capex": 36018.53,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92811.3947,
+          "score_margin_vs_nominal_baseline": 94934.404017
+        }
+      ],
+      "name": "controller_channel_cost_up",
+      "description": "Increase controller_channel cost by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92811.3947,
+      "score_margin_vs_nominal_baseline_mean": 94859.404017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37779.9588,
+          "winner_capex": 35793.53,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92811.3947,
+          "score_margin_vs_nominal_baseline": 94859.404017
+        }
+      ],
+      "name": "controller_channel_cost_down",
+      "description": "Decrease controller_channel cost by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92797.8947,
+      "score_margin_vs_nominal_baseline_mean": 94937.404017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -38351.4588,
+          "winner_capex": 36365.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92797.8947,
+          "score_margin_vs_nominal_baseline": 94937.404017
+        }
+      ],
+      "name": "control_cabinet_costs_up",
+      "description": "Increase control_cabinet_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92824.8947,
+      "score_margin_vs_nominal_baseline_mean": 94856.404017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37433.4588,
+          "winner_capex": 35447.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92824.8947,
+          "score_margin_vs_nominal_baseline": 94856.404017
+        }
+      ],
+      "name": "control_cabinet_costs_down",
+      "description": "Decrease control_cabinet_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92806.3835,
+      "score_margin_vs_nominal_baseline_mean": 94930.453017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -38217.6708,
+          "winner_capex": 36231.242,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92806.3835,
+          "score_margin_vs_nominal_baseline": 94930.453017
+        }
+      ],
+      "name": "installation_costs_up",
+      "description": "Increase installation_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92816.4059,
+      "score_margin_vs_nominal_baseline_mean": 94863.355017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37567.2468,
+          "winner_capex": 35580.818,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92816.4059,
+          "score_margin_vs_nominal_baseline": 94863.355017
+        }
+      ],
+      "name": "installation_costs_down",
+      "description": "Decrease installation_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92795.6447,
+      "score_margin_vs_nominal_baseline_mean": 94899.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -38009.4588,
+          "winner_capex": 36023.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92795.6447,
+          "score_margin_vs_nominal_baseline": 94899.904017
+        }
+      ],
+      "name": "utility_routing_costs_up",
+      "description": "Increase utility_routing_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92827.1447,
+      "score_margin_vs_nominal_baseline_mean": 94893.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37775.4588,
+          "winner_capex": 35789.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92827.1447,
+          "score_margin_vs_nominal_baseline": 94893.904017
+        }
+      ],
+      "name": "utility_routing_costs_down",
+      "description": "Decrease utility_routing_costs by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92811.3947,
+      "score_margin_vs_nominal_baseline_mean": 94896.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37892.4588,
+          "winner_capex": 35906.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92811.3947,
+          "score_margin_vs_nominal_baseline": 94896.904017
+        }
+      ],
+      "name": "service_access_penalties_up",
+      "description": "Increase service_access_penalties by 15%"
+    },
+    {
+      "dominant_winner_family": "rod_link_grabber_array",
+      "winner_family_agreement_fraction": 1.0,
+      "score_margin_vs_best_baseline_mean": 92811.3947,
+      "score_margin_vs_nominal_baseline_mean": 94896.904017,
+      "winner_target_attainment_fraction_mean": 0.666667,
+      "regime_label": "contested_but_subtarget",
+      "per_seed": [
+        {
+          "seed": 11,
+          "winner_family": "rod_link_grabber_array",
+          "winner_candidate_id": "s11_g012_rod_triple_fastlane",
+          "winner_score": -37892.4588,
+          "winner_capex": 35906.03,
+          "winner_target_attainment_fraction": 0.666667,
+          "winner_shortfall_fraction": 0.333333,
+          "score_margin_vs_best_baseline": 92811.3947,
+          "score_margin_vs_nominal_baseline": 94896.904017
+        }
+      ],
+      "name": "service_access_penalties_down",
+      "description": "Decrease service_access_penalties by 15%"
+    }
+  ]
+}

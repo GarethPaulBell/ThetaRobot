@@ -1,0 +1,4 @@
+family,candidate_id,seed,throughput,capex,complexity,score
+cartesian_multi_arm,s73_g002_cartesian_wide_clearance,73,1.133333,29655.472,11.397295,-129954.2408
+gantry_multi_head,s51_g005_gantry_compact_dual,51,0.6,16594.1319,6.469049,-193554.9402
+rod_link_grabber_array,s23_g011_rod_dual_longstroke,23,1.8,27274.778,8.849772,-45081.1232

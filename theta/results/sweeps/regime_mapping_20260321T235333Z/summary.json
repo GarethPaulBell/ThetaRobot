@@ -1,0 +1,1535 @@
+{
+  "saved_at_utc": "2026-03-22T00:16:05.753466+00:00",
+  "regime_mapping_id": "20260321T235333Z",
+  "benchmark_name": "theta_genotype_catalog_benchmark_v1",
+  "baseline_run": {
+    "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline",
+    "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\summary.json",
+    "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\report.md"
+  },
+  "regime_mapping_summary": {
+    "axes_swept": [
+      {
+        "axis_id": "throughput_pressure",
+        "axis_label": "Throughput Pressure",
+        "levels": [
+          {
+            "level_id": "below_target",
+            "level_label": "Below target"
+          },
+          {
+            "level_id": "current",
+            "level_label": "At target"
+          },
+          {
+            "level_id": "above_target",
+            "level_label": "Above target"
+          },
+          {
+            "level_id": "stressed",
+            "level_label": "Clearly stressed"
+          }
+        ]
+      },
+      {
+        "axis_id": "geometry_complexity",
+        "axis_label": "Geometry Complexity",
+        "levels": [
+          {
+            "level_id": "lane_like",
+            "level_label": "Lane-like"
+          },
+          {
+            "level_id": "moderate",
+            "level_label": "Moderately richer"
+          },
+          {
+            "level_id": "constrained",
+            "level_label": "Strongly constrained"
+          }
+        ]
+      },
+      {
+        "axis_id": "coordination_density",
+        "axis_label": "Coordination Density",
+        "levels": [
+          {
+            "level_id": "low_conflict",
+            "level_label": "Low conflict"
+          },
+          {
+            "level_id": "current",
+            "level_label": "Current level"
+          },
+          {
+            "level_id": "elevated",
+            "level_label": "Elevated conflict"
+          },
+          {
+            "level_id": "stressed",
+            "level_label": "Stressed congestion"
+          }
+        ]
+      }
+    ],
+    "baseline_winner": {
+      "candidate_id": "s51_g012_rod_triple_fastlane",
+      "genotype_id": "rod_triple_fastlane",
+      "family": "rod_link_grabber_array"
+    },
+    "winner_by_regime_point": [
+      {
+        "axis_id": "throughput_pressure",
+        "axis_label": "Throughput Pressure",
+        "level_id": "below_target",
+        "level_label": "Below target",
+        "winner_genotype_id": "rod_dual_longstroke",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": false,
+        "degraded_relative_to_baseline": true,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": true,
+        "failure_mode": "cost / complexity trade-off"
+      },
+      {
+        "axis_id": "throughput_pressure",
+        "axis_label": "Throughput Pressure",
+        "level_id": "current",
+        "level_label": "At target",
+        "winner_genotype_id": "rod_triple_fastlane",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": true,
+        "degraded_relative_to_baseline": false,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": false,
+        "failure_mode": null
+      },
+      {
+        "axis_id": "throughput_pressure",
+        "axis_label": "Throughput Pressure",
+        "level_id": "above_target",
+        "level_label": "Above target",
+        "winner_genotype_id": "rod_triple_fastlane",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": true,
+        "degraded_relative_to_baseline": true,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": false,
+        "failure_mode": "coordination / congestion collapse"
+      },
+      {
+        "axis_id": "throughput_pressure",
+        "axis_label": "Throughput Pressure",
+        "level_id": "stressed",
+        "level_label": "Clearly stressed",
+        "winner_genotype_id": "rod_triple_fastlane",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": true,
+        "degraded_relative_to_baseline": true,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": false,
+        "failure_mode": "coordination / congestion collapse"
+      },
+      {
+        "axis_id": "geometry_complexity",
+        "axis_label": "Geometry Complexity",
+        "level_id": "lane_like",
+        "level_label": "Lane-like",
+        "winner_genotype_id": "rod_fixedpoint_widearc",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": false,
+        "degraded_relative_to_baseline": true,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": true,
+        "failure_mode": "coordination / congestion collapse"
+      },
+      {
+        "axis_id": "geometry_complexity",
+        "axis_label": "Geometry Complexity",
+        "level_id": "moderate",
+        "level_label": "Moderately richer",
+        "winner_genotype_id": "rod_dual_longstroke",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": false,
+        "degraded_relative_to_baseline": true,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": true,
+        "failure_mode": "cost / complexity trade-off"
+      },
+      {
+        "axis_id": "geometry_complexity",
+        "axis_label": "Geometry Complexity",
+        "level_id": "constrained",
+        "level_label": "Strongly constrained",
+        "winner_genotype_id": "rod_triple_fastlane",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": true,
+        "degraded_relative_to_baseline": false,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": false,
+        "failure_mode": null
+      },
+      {
+        "axis_id": "coordination_density",
+        "axis_label": "Coordination Density",
+        "level_id": "low_conflict",
+        "level_label": "Low conflict",
+        "winner_genotype_id": "rod_triple_fastlane",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": true,
+        "degraded_relative_to_baseline": false,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": false,
+        "failure_mode": null
+      },
+      {
+        "axis_id": "coordination_density",
+        "axis_label": "Coordination Density",
+        "level_id": "current",
+        "level_label": "Current level",
+        "winner_genotype_id": "rod_triple_fastlane",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": true,
+        "degraded_relative_to_baseline": false,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": false,
+        "failure_mode": null
+      },
+      {
+        "axis_id": "coordination_density",
+        "axis_label": "Coordination Density",
+        "level_id": "elevated",
+        "level_label": "Elevated conflict",
+        "winner_genotype_id": "rod_triple_fastlane",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": true,
+        "degraded_relative_to_baseline": false,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": false,
+        "failure_mode": null
+      },
+      {
+        "axis_id": "coordination_density",
+        "axis_label": "Coordination Density",
+        "level_id": "stressed",
+        "level_label": "Stressed congestion",
+        "winner_genotype_id": "rod_dual_longstroke",
+        "winner_family": "rod_link_grabber_array",
+        "stable_relative_to_baseline": false,
+        "degraded_relative_to_baseline": true,
+        "failed_relative_to_baseline": false,
+        "inverted_relative_to_baseline": true,
+        "failure_mode": "coordination / congestion collapse"
+      }
+    ],
+    "winner_stability_fraction": 0.555556,
+    "winner_first_degradation_point": {
+      "throughput_pressure": {
+        "point_id": "throughput_pressure:below_target",
+        "level_id": "below_target",
+        "level_label": "Below target",
+        "order": 0,
+        "winner_genotype_id": "rod_dual_longstroke",
+        "winner_family": "rod_link_grabber_array",
+        "failure_mode": "cost / complexity trade-off",
+        "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\summary.json",
+        "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\report.md"
+      },
+      "geometry_complexity": {
+        "point_id": "geometry_complexity:lane_like",
+        "level_id": "lane_like",
+        "level_label": "Lane-like",
+        "order": 0,
+        "winner_genotype_id": "rod_fixedpoint_widearc",
+        "winner_family": "rod_link_grabber_array",
+        "failure_mode": "coordination / congestion collapse",
+        "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\summary.json",
+        "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\report.md"
+      },
+      "coordination_density": {
+        "point_id": "coordination_density:stressed",
+        "level_id": "stressed",
+        "level_label": "Stressed congestion",
+        "order": 3,
+        "winner_genotype_id": "rod_dual_longstroke",
+        "winner_family": "rod_link_grabber_array",
+        "failure_mode": "coordination / congestion collapse",
+        "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\summary.json",
+        "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\report.md"
+      }
+    },
+    "winner_first_failure_point": {
+      "throughput_pressure": null,
+      "geometry_complexity": null,
+      "coordination_density": null
+    },
+    "winner_first_inversion_point": {
+      "throughput_pressure": {
+        "point_id": "throughput_pressure:below_target",
+        "level_id": "below_target",
+        "level_label": "Below target",
+        "order": 0,
+        "winner_genotype_id": "rod_dual_longstroke",
+        "winner_family": "rod_link_grabber_array",
+        "failure_mode": "cost / complexity trade-off",
+        "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\summary.json",
+        "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\report.md"
+      },
+      "geometry_complexity": {
+        "point_id": "geometry_complexity:lane_like",
+        "level_id": "lane_like",
+        "level_label": "Lane-like",
+        "order": 0,
+        "winner_genotype_id": "rod_fixedpoint_widearc",
+        "winner_family": "rod_link_grabber_array",
+        "failure_mode": "coordination / congestion collapse",
+        "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\summary.json",
+        "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\report.md"
+      },
+      "coordination_density": {
+        "point_id": "coordination_density:stressed",
+        "level_id": "stressed",
+        "level_label": "Stressed congestion",
+        "order": 3,
+        "winner_genotype_id": "rod_dual_longstroke",
+        "winner_family": "rod_link_grabber_array",
+        "failure_mode": "coordination / congestion collapse",
+        "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\summary.json",
+        "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\report.md"
+      }
+    },
+    "winner_basin_class": "sharp_peak",
+    "dominant_failure_modes": [
+      {
+        "failure_mode": "coordination / congestion collapse",
+        "count": 4
+      },
+      {
+        "failure_mode": "cost / complexity trade-off",
+        "count": 2
+      }
+    ],
+    "axis_boundary_summaries": [
+      {
+        "axis_id": "throughput_pressure",
+        "axis_label": "Throughput Pressure",
+        "winner_stable_all_varied_points": false,
+        "first_degradation_point": {
+          "point_id": "throughput_pressure:below_target",
+          "level_id": "below_target",
+          "level_label": "Below target",
+          "order": 0,
+          "winner_genotype_id": "rod_dual_longstroke",
+          "winner_family": "rod_link_grabber_array",
+          "failure_mode": "cost / complexity trade-off",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\report.md"
+        },
+        "first_failure_point": null,
+        "first_inversion_point": {
+          "point_id": "throughput_pressure:below_target",
+          "level_id": "below_target",
+          "level_label": "Below target",
+          "order": 0,
+          "winner_genotype_id": "rod_dual_longstroke",
+          "winner_family": "rod_link_grabber_array",
+          "failure_mode": "cost / complexity trade-off",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\report.md"
+        }
+      },
+      {
+        "axis_id": "geometry_complexity",
+        "axis_label": "Geometry Complexity",
+        "winner_stable_all_varied_points": false,
+        "first_degradation_point": {
+          "point_id": "geometry_complexity:lane_like",
+          "level_id": "lane_like",
+          "level_label": "Lane-like",
+          "order": 0,
+          "winner_genotype_id": "rod_fixedpoint_widearc",
+          "winner_family": "rod_link_grabber_array",
+          "failure_mode": "coordination / congestion collapse",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\report.md"
+        },
+        "first_failure_point": null,
+        "first_inversion_point": {
+          "point_id": "geometry_complexity:lane_like",
+          "level_id": "lane_like",
+          "level_label": "Lane-like",
+          "order": 0,
+          "winner_genotype_id": "rod_fixedpoint_widearc",
+          "winner_family": "rod_link_grabber_array",
+          "failure_mode": "coordination / congestion collapse",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\report.md"
+        }
+      },
+      {
+        "axis_id": "coordination_density",
+        "axis_label": "Coordination Density",
+        "winner_stable_all_varied_points": false,
+        "first_degradation_point": {
+          "point_id": "coordination_density:stressed",
+          "level_id": "stressed",
+          "level_label": "Stressed congestion",
+          "order": 3,
+          "winner_genotype_id": "rod_dual_longstroke",
+          "winner_family": "rod_link_grabber_array",
+          "failure_mode": "coordination / congestion collapse",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\report.md"
+        },
+        "first_failure_point": null,
+        "first_inversion_point": {
+          "point_id": "coordination_density:stressed",
+          "level_id": "stressed",
+          "level_label": "Stressed congestion",
+          "order": 3,
+          "winner_genotype_id": "rod_dual_longstroke",
+          "winner_family": "rod_link_grabber_array",
+          "failure_mode": "coordination / congestion collapse",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\report.md"
+        }
+      }
+    ],
+    "plant_fit_interpretation": "Retrofit-style or irregular geometry environments may prefer a broader-basin alternative.",
+    "control_vs_architecture_interpretation": "Control policy and congestion management materially affect performance near the mapped coordination boundary.",
+    "recommended_decision": "choose a broader-basin architecture"
+  },
+  "regime_boundary_artifacts": {
+    "stable_case": {
+      "artifact_kind": "stable_case",
+      "available": true,
+      "axis_id": "geometry_complexity",
+      "axis_label": "Geometry Complexity",
+      "level_id": "constrained",
+      "level_label": "Strongly constrained",
+      "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained",
+      "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\summary.json",
+      "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\report.md",
+      "production_debug_artifacts": {
+        "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\winner_replay_manifest.json",
+        "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\winner_trajectory_replay.json",
+        "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\winner_execution_replay.json",
+        "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\refinement_case_replay.json",
+        "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\execution_failure_replay.json",
+        "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\optimization_replan_replay.json",
+        "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\winner_occupancy_conflict_trace.json",
+        "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\failure_case_replay.json"
+      },
+      "explanation": "Winner remains inside its basin at this regime point."
+    },
+    "degraded_case": {
+      "artifact_kind": "degraded_case",
+      "available": true,
+      "axis_id": "throughput_pressure",
+      "axis_label": "Throughput Pressure",
+      "level_id": "below_target",
+      "level_label": "Below target",
+      "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target",
+      "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\summary.json",
+      "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\report.md",
+      "production_debug_artifacts": {
+        "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_replay_manifest.json",
+        "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_trajectory_replay.json",
+        "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_execution_replay.json",
+        "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\refinement_case_replay.json",
+        "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\execution_failure_replay.json",
+        "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\optimization_replan_replay.json",
+        "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_occupancy_conflict_trace.json",
+        "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\failure_case_replay.json"
+      },
+      "explanation": "cost / complexity trade-off"
+    },
+    "failed_case": {
+      "artifact_kind": "failed_case",
+      "available": false,
+      "explanation": "No matching regime point was observed within the bounded sweep."
+    },
+    "inversion_case": {
+      "artifact_kind": "inversion_case",
+      "available": true,
+      "axis_id": "throughput_pressure",
+      "axis_label": "Throughput Pressure",
+      "level_id": "below_target",
+      "level_label": "Below target",
+      "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target",
+      "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\summary.json",
+      "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\report.md",
+      "production_debug_artifacts": {
+        "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_replay_manifest.json",
+        "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_trajectory_replay.json",
+        "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_execution_replay.json",
+        "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\refinement_case_replay.json",
+        "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\execution_failure_replay.json",
+        "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\optimization_replan_replay.json",
+        "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_occupancy_conflict_trace.json",
+        "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\failure_case_replay.json"
+      },
+      "explanation": "cost / complexity trade-off"
+    },
+    "summary_explanation": {
+      "winner_basin_class": "sharp_peak",
+      "recommended_decision": "choose a broader-basin architecture"
+    }
+  },
+  "axis_results": [
+    {
+      "axis_id": "throughput_pressure",
+      "axis_label": "Throughput Pressure",
+      "levels": [
+        {
+          "point_id": "throughput_pressure:below_target",
+          "axis_id": "throughput_pressure",
+          "axis_label": "Throughput Pressure",
+          "level_id": "below_target",
+          "level_label": "Below target",
+          "order": 0,
+          "is_baseline_level": false,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\report.md",
+          "winner": {
+            "candidate_id": "s11_g011_rod_dual_longstroke",
+            "genotype_id": "rod_dual_longstroke",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -6794.2043,
+            "throughput": 1.533333,
+            "attainment_ratio": 0.766667,
+            "waiting_time_s": 0.104629,
+            "conflict_penalty": 0.242852,
+            "scene_obstacle_pressure_mean": 0.331947,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 4.0,
+            "score_mean": -23627.975,
+            "throughput_mean": 1.5,
+            "attainment_ratio_mean": 0.75,
+            "waiting_time_s_mean": 0.08756,
+            "conflict_penalty_mean": 0.200227,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction_mean": 0.0,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_execution_replay.json",
+            "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\refinement_case_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\below_target\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 1.536138,
+            "mean_candidate_runtime_s": 1.115904,
+            "mean_candidate_runtime_per_task_s": 0.017994,
+            "benchmark_runtime_s": 78.405653,
+            "sensitivity_runtime_s": 0.157271,
+            "candidate_runtime_budget_pass": false,
+            "benchmark_runtime_budget_pass": false,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 142.5,
+            "planner_iteration_count_max": 279,
+            "occupancy_query_count_mean": 134.171429,
+            "occupancy_query_count_max": 187,
+            "conflict_resolution_count_mean": 32.442857,
+            "conflict_resolution_count_max": 92,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": false,
+            "degraded": true,
+            "failed": false,
+            "inverted": true,
+            "failure_mode": "cost / complexity trade-off",
+            "degradation_signals": []
+          }
+        },
+        {
+          "point_id": "throughput_pressure:current",
+          "axis_id": "throughput_pressure",
+          "axis_label": "Throughput Pressure",
+          "level_id": "current",
+          "level_label": "At target",
+          "order": 1,
+          "is_baseline_level": true,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\report.md",
+          "winner": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -36537.5121,
+            "throughput": 2.0,
+            "attainment_ratio": 0.666667,
+            "waiting_time_s": 0.966525,
+            "conflict_penalty": 0.381969,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 1.0,
+            "score_mean": -41857.03656,
+            "throughput_mean": 1.96,
+            "attainment_ratio_mean": 0.653333,
+            "waiting_time_s_mean": 1.710694,
+            "conflict_penalty_mean": 0.396838,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction_mean": 0.0,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\winner_execution_replay.json",
+            "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\refinement_case_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 2.529062,
+            "mean_candidate_runtime_s": 1.730436,
+            "mean_candidate_runtime_per_task_s": 0.018682,
+            "benchmark_runtime_s": 121.447099,
+            "sensitivity_runtime_s": 0.163785,
+            "candidate_runtime_budget_pass": false,
+            "benchmark_runtime_budget_pass": false,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 142.5,
+            "planner_iteration_count_max": 279,
+            "occupancy_query_count_mean": 210.042857,
+            "occupancy_query_count_max": 281,
+            "conflict_resolution_count_mean": 58.214286,
+            "conflict_resolution_count_max": 140,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": true,
+            "degraded": false,
+            "failed": false,
+            "inverted": false,
+            "failure_mode": null,
+            "degradation_signals": []
+          }
+        },
+        {
+          "point_id": "throughput_pressure:above_target",
+          "axis_id": "throughput_pressure",
+          "axis_label": "Throughput Pressure",
+          "level_id": "above_target",
+          "level_label": "Above target",
+          "order": 2,
+          "is_baseline_level": false,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target\\report.md",
+          "winner": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -104333.4138,
+            "throughput": 2.0,
+            "attainment_ratio": 0.5,
+            "waiting_time_s": 5.548494,
+            "conflict_penalty": 0.436606,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 1.2,
+            "score_mean": -108999.30538,
+            "throughput_mean": 1.96,
+            "attainment_ratio_mean": 0.49,
+            "waiting_time_s_mean": 5.923405,
+            "conflict_penalty_mean": 0.443552,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction_mean": 0.0016,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target\\debug\\winner_execution_replay.json",
+            "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target\\debug\\refinement_case_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\above_target\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 3.049515,
+            "mean_candidate_runtime_s": 2.244766,
+            "mean_candidate_runtime_per_task_s": 0.018249,
+            "benchmark_runtime_s": 157.468073,
+            "sensitivity_runtime_s": 0.152742,
+            "candidate_runtime_budget_pass": false,
+            "benchmark_runtime_budget_pass": false,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 142.5,
+            "planner_iteration_count_max": 279,
+            "occupancy_query_count_mean": 280.042857,
+            "occupancy_query_count_max": 373,
+            "conflict_resolution_count_mean": 78.371429,
+            "conflict_resolution_count_max": 188,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": true,
+            "degraded": true,
+            "failed": false,
+            "inverted": false,
+            "failure_mode": "coordination / congestion collapse",
+            "degradation_signals": [
+              "attainment_drop",
+              "waiting_growth"
+            ]
+          }
+        },
+        {
+          "point_id": "throughput_pressure:stressed",
+          "axis_id": "throughput_pressure",
+          "axis_label": "Throughput Pressure",
+          "level_id": "stressed",
+          "level_label": "Clearly stressed",
+          "order": 3,
+          "is_baseline_level": false,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed\\report.md",
+          "winner": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -372311.2629,
+            "throughput": 2.0,
+            "attainment_ratio": 0.25,
+            "waiting_time_s": 22.413469,
+            "conflict_penalty": 0.554501,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 1.0,
+            "score_mean": -374426.83218,
+            "throughput_mean": 1.986667,
+            "attainment_ratio_mean": 0.248333,
+            "waiting_time_s_mean": 22.888235,
+            "conflict_penalty_mean": 0.556616,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction_mean": 0.0,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed\\debug\\winner_execution_replay.json",
+            "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed\\debug\\refinement_case_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\throughput_pressure\\stressed\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 6.077621,
+            "mean_candidate_runtime_s": 4.494251,
+            "mean_candidate_runtime_per_task_s": 0.018315,
+            "benchmark_runtime_s": 314.923214,
+            "sensitivity_runtime_s": 0.173301,
+            "candidate_runtime_budget_pass": false,
+            "benchmark_runtime_budget_pass": false,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 142.5,
+            "planner_iteration_count_max": 279,
+            "occupancy_query_count_mean": 559.085714,
+            "occupancy_query_count_max": 744,
+            "conflict_resolution_count_mean": 157.171429,
+            "conflict_resolution_count_max": 376,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": true,
+            "degraded": true,
+            "failed": false,
+            "inverted": false,
+            "failure_mode": "coordination / congestion collapse",
+            "degradation_signals": [
+              "attainment_drop",
+              "waiting_growth",
+              "conflict_growth"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "axis_id": "geometry_complexity",
+      "axis_label": "Geometry Complexity",
+      "levels": [
+        {
+          "point_id": "geometry_complexity:lane_like",
+          "axis_id": "geometry_complexity",
+          "axis_label": "Geometry Complexity",
+          "level_id": "lane_like",
+          "level_label": "Lane-like",
+          "order": 0,
+          "is_baseline_level": false,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\report.md",
+          "winner": {
+            "candidate_id": "s51_g013_rod_fixedpoint_widearc",
+            "genotype_id": "rod_fixedpoint_widearc",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -41754.0731,
+            "throughput": 1.9,
+            "attainment_ratio": 0.633333,
+            "waiting_time_s": 7.795877,
+            "conflict_penalty": 0.438094,
+            "scene_obstacle_pressure_mean": 0.0,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 2.2,
+            "score_mean": -56380.0869,
+            "throughput_mean": 1.933333,
+            "attainment_ratio_mean": 0.644444,
+            "waiting_time_s_mean": 8.326645,
+            "conflict_penalty_mean": 0.539028,
+            "scene_obstacle_pressure_mean": 0.0,
+            "execution_failure_event_fraction_mean": 0.0,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\debug\\winner_execution_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\lane_like\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 0.642655,
+            "mean_candidate_runtime_s": 0.410678,
+            "mean_candidate_runtime_per_task_s": 0.004436,
+            "benchmark_runtime_s": 29.081337,
+            "sensitivity_runtime_s": 0.160024,
+            "candidate_runtime_budget_pass": true,
+            "benchmark_runtime_budget_pass": true,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 18.214286,
+            "planner_iteration_count_max": 60,
+            "occupancy_query_count_mean": 292.071429,
+            "occupancy_query_count_max": 377,
+            "conflict_resolution_count_mean": 102.885714,
+            "conflict_resolution_count_max": 207,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [
+              "generalized multi-primitive scene geometry in the authoritative path"
+            ],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": false,
+            "degraded": true,
+            "failed": false,
+            "inverted": true,
+            "failure_mode": "coordination / congestion collapse",
+            "degradation_signals": [
+              "waiting_growth",
+              "conflict_growth"
+            ]
+          }
+        },
+        {
+          "point_id": "geometry_complexity:moderate",
+          "axis_id": "geometry_complexity",
+          "axis_label": "Geometry Complexity",
+          "level_id": "moderate",
+          "level_label": "Moderately richer",
+          "order": 1,
+          "is_baseline_level": false,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate\\report.md",
+          "winner": {
+            "candidate_id": "s51_g011_rod_dual_longstroke",
+            "genotype_id": "rod_dual_longstroke",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -34386.5923,
+            "throughput": 1.866667,
+            "attainment_ratio": 0.622222,
+            "waiting_time_s": 0.463575,
+            "conflict_penalty": 0.294679,
+            "scene_obstacle_pressure_mean": 0.248136,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 1.2,
+            "score_mean": -39170.75554,
+            "throughput_mean": 1.96,
+            "attainment_ratio_mean": 0.653333,
+            "waiting_time_s_mean": 0.339275,
+            "conflict_penalty_mean": 0.341126,
+            "scene_obstacle_pressure_mean": 0.2314,
+            "execution_failure_event_fraction_mean": 0.0,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate\\debug\\winner_execution_replay.json",
+            "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate\\debug\\refinement_case_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\moderate\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 2.224112,
+            "mean_candidate_runtime_s": 1.455743,
+            "mean_candidate_runtime_per_task_s": 0.01572,
+            "benchmark_runtime_s": 102.273377,
+            "sensitivity_runtime_s": 0.150842,
+            "candidate_runtime_budget_pass": false,
+            "benchmark_runtime_budget_pass": false,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 106.285714,
+            "planner_iteration_count_max": 279,
+            "occupancy_query_count_mean": 191.071429,
+            "occupancy_query_count_max": 284,
+            "conflict_resolution_count_mean": 58.314286,
+            "conflict_resolution_count_max": 149,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": false,
+            "degraded": true,
+            "failed": false,
+            "inverted": true,
+            "failure_mode": "cost / complexity trade-off",
+            "degradation_signals": []
+          }
+        },
+        {
+          "point_id": "geometry_complexity:constrained",
+          "axis_id": "geometry_complexity",
+          "axis_label": "Geometry Complexity",
+          "level_id": "constrained",
+          "level_label": "Strongly constrained",
+          "order": 2,
+          "is_baseline_level": false,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\report.md",
+          "winner": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -36537.5121,
+            "throughput": 2.0,
+            "attainment_ratio": 0.666667,
+            "waiting_time_s": 0.966525,
+            "conflict_penalty": 0.381969,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 1.0,
+            "score_mean": -41857.03656,
+            "throughput_mean": 1.96,
+            "attainment_ratio_mean": 0.653333,
+            "waiting_time_s_mean": 1.710694,
+            "conflict_penalty_mean": 0.396838,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction_mean": 0.0,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\winner_execution_replay.json",
+            "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\refinement_case_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\geometry_complexity\\constrained\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 2.239786,
+            "mean_candidate_runtime_s": 1.646075,
+            "mean_candidate_runtime_per_task_s": 0.017778,
+            "benchmark_runtime_s": 115.580987,
+            "sensitivity_runtime_s": 0.158703,
+            "candidate_runtime_budget_pass": false,
+            "benchmark_runtime_budget_pass": false,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 142.5,
+            "planner_iteration_count_max": 279,
+            "occupancy_query_count_mean": 210.042857,
+            "occupancy_query_count_max": 281,
+            "conflict_resolution_count_mean": 58.214286,
+            "conflict_resolution_count_max": 140,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": true,
+            "degraded": false,
+            "failed": false,
+            "inverted": false,
+            "failure_mode": null,
+            "degradation_signals": []
+          }
+        }
+      ]
+    },
+    {
+      "axis_id": "coordination_density",
+      "axis_label": "Coordination Density",
+      "levels": [
+        {
+          "point_id": "coordination_density:low_conflict",
+          "axis_id": "coordination_density",
+          "axis_label": "Coordination Density",
+          "level_id": "low_conflict",
+          "level_label": "Low conflict",
+          "order": 0,
+          "is_baseline_level": false,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict\\report.md",
+          "winner": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -36537.5121,
+            "throughput": 2.0,
+            "attainment_ratio": 0.666667,
+            "waiting_time_s": 0.966525,
+            "conflict_penalty": 0.381969,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 1.0,
+            "score_mean": -41777.80272,
+            "throughput_mean": 1.96,
+            "attainment_ratio_mean": 0.653333,
+            "waiting_time_s_mean": 1.668557,
+            "conflict_penalty_mean": 0.395565,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction_mean": 0.0,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict\\debug\\winner_execution_replay.json",
+            "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict\\debug\\refinement_case_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\low_conflict\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 2.268553,
+            "mean_candidate_runtime_s": 1.689227,
+            "mean_candidate_runtime_per_task_s": 0.018243,
+            "benchmark_runtime_s": 118.642831,
+            "sensitivity_runtime_s": 0.158482,
+            "candidate_runtime_budget_pass": false,
+            "benchmark_runtime_budget_pass": false,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 142.5,
+            "planner_iteration_count_max": 279,
+            "occupancy_query_count_mean": 210.028571,
+            "occupancy_query_count_max": 281,
+            "conflict_resolution_count_mean": 58.228571,
+            "conflict_resolution_count_max": 140,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": true,
+            "degraded": false,
+            "failed": false,
+            "inverted": false,
+            "failure_mode": null,
+            "degradation_signals": []
+          }
+        },
+        {
+          "point_id": "coordination_density:current",
+          "axis_id": "coordination_density",
+          "axis_label": "Coordination Density",
+          "level_id": "current",
+          "level_label": "Current level",
+          "order": 1,
+          "is_baseline_level": true,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\report.md",
+          "winner": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -36537.5121,
+            "throughput": 2.0,
+            "attainment_ratio": 0.666667,
+            "waiting_time_s": 0.966525,
+            "conflict_penalty": 0.381969,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 1.0,
+            "score_mean": -41857.03656,
+            "throughput_mean": 1.96,
+            "attainment_ratio_mean": 0.653333,
+            "waiting_time_s_mean": 1.710694,
+            "conflict_penalty_mean": 0.396838,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction_mean": 0.0,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\winner_execution_replay.json",
+            "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\refinement_case_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\baseline\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 2.529062,
+            "mean_candidate_runtime_s": 1.730436,
+            "mean_candidate_runtime_per_task_s": 0.018682,
+            "benchmark_runtime_s": 121.447099,
+            "sensitivity_runtime_s": 0.163785,
+            "candidate_runtime_budget_pass": false,
+            "benchmark_runtime_budget_pass": false,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 142.5,
+            "planner_iteration_count_max": 279,
+            "occupancy_query_count_mean": 210.042857,
+            "occupancy_query_count_max": 281,
+            "conflict_resolution_count_mean": 58.214286,
+            "conflict_resolution_count_max": 140,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": true,
+            "degraded": false,
+            "failed": false,
+            "inverted": false,
+            "failure_mode": null,
+            "degradation_signals": []
+          }
+        },
+        {
+          "point_id": "coordination_density:elevated",
+          "axis_id": "coordination_density",
+          "axis_label": "Coordination Density",
+          "level_id": "elevated",
+          "level_label": "Elevated conflict",
+          "order": 2,
+          "is_baseline_level": false,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated\\report.md",
+          "winner": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -36660.1941,
+            "throughput": 2.0,
+            "attainment_ratio": 0.666667,
+            "waiting_time_s": 1.016455,
+            "conflict_penalty": 0.387036,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 1.0,
+            "score_mean": -41950.01868,
+            "throughput_mean": 1.96,
+            "attainment_ratio_mean": 0.653333,
+            "waiting_time_s_mean": 1.756515,
+            "conflict_penalty_mean": 0.399179,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction_mean": 0.0,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated\\debug\\winner_execution_replay.json",
+            "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated\\debug\\refinement_case_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\elevated\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 2.498491,
+            "mean_candidate_runtime_s": 1.703645,
+            "mean_candidate_runtime_per_task_s": 0.018397,
+            "benchmark_runtime_s": 119.645688,
+            "sensitivity_runtime_s": 0.168782,
+            "candidate_runtime_budget_pass": false,
+            "benchmark_runtime_budget_pass": false,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 142.5,
+            "planner_iteration_count_max": 279,
+            "occupancy_query_count_mean": 210.0,
+            "occupancy_query_count_max": 281,
+            "conflict_resolution_count_mean": 58.142857,
+            "conflict_resolution_count_max": 140,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": true,
+            "degraded": false,
+            "failed": false,
+            "inverted": false,
+            "failure_mode": null,
+            "degradation_signals": []
+          }
+        },
+        {
+          "point_id": "coordination_density:stressed",
+          "axis_id": "coordination_density",
+          "axis_label": "Coordination Density",
+          "level_id": "stressed",
+          "level_label": "Stressed congestion",
+          "order": 3,
+          "is_baseline_level": false,
+          "run_dir": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed",
+          "summary_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\summary.json",
+          "report_path": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\report.md",
+          "winner": {
+            "candidate_id": "s23_g011_rod_dual_longstroke",
+            "genotype_id": "rod_dual_longstroke",
+            "family": "rod_link_grabber_array"
+          },
+          "winner_metrics": {
+            "score": -45081.1232,
+            "throughput": 1.8,
+            "attainment_ratio": 0.6,
+            "waiting_time_s": 2.757368,
+            "conflict_penalty": 0.335146,
+            "scene_obstacle_pressure_mean": 0.331947,
+            "execution_failure_event_fraction": 0.0
+          },
+          "baseline_candidate": {
+            "candidate_id": "s51_g012_rod_triple_fastlane",
+            "genotype_id": "rod_triple_fastlane",
+            "family": "rod_link_grabber_array",
+            "seed_count": 5,
+            "feasible_seed_count": 5,
+            "feasible_seed_fraction": 1.0,
+            "rank_mean": 2.4,
+            "score_mean": -57495.65868,
+            "throughput_mean": 1.82,
+            "attainment_ratio_mean": 0.606667,
+            "waiting_time_s_mean": 2.669818,
+            "conflict_penalty_mean": 0.407982,
+            "scene_obstacle_pressure_mean": 0.313398,
+            "execution_failure_event_fraction_mean": 0.002151,
+            "rejection_reason_counts": {},
+            "dynamic_infeasible_reason_counts": {}
+          },
+          "production_debug_artifacts": {
+            "winner_replay_manifest": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\debug\\winner_replay_manifest.json",
+            "winner_trajectory_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\debug\\winner_trajectory_replay.json",
+            "winner_execution_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\debug\\winner_execution_replay.json",
+            "refinement_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\debug\\refinement_case_replay.json",
+            "execution_failure_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\debug\\execution_failure_replay.json",
+            "optimization_replan_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\debug\\optimization_replan_replay.json",
+            "winner_occupancy_conflict_trace": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\debug\\winner_occupancy_conflict_trace.json",
+            "failure_case_replay": "C:\\Users\\GGPC\\Documents\\ThetaRobot\\theta\\results\\sweeps\\regime_mapping_20260321T235333Z\\coordination_density\\stressed\\debug\\failure_case_replay.json"
+          },
+          "production_benchmark_summary": {
+            "candidate_runtime_budget_s": 1.0,
+            "benchmark_runtime_budget_s": 60.0,
+            "sensitivity_runtime_budget_s": 5.0,
+            "max_candidate_runtime_s": 2.327088,
+            "mean_candidate_runtime_s": 1.661706,
+            "mean_candidate_runtime_per_task_s": 0.017943,
+            "benchmark_runtime_s": 116.698121,
+            "sensitivity_runtime_s": 0.16307,
+            "candidate_runtime_budget_pass": false,
+            "benchmark_runtime_budget_pass": false,
+            "sensitivity_runtime_budget_pass": true,
+            "planner_iteration_count_mean": 142.5,
+            "planner_iteration_count_max": 279,
+            "occupancy_query_count_mean": 210.414286,
+            "occupancy_query_count_max": 282,
+            "conflict_resolution_count_mean": 58.085714,
+            "conflict_resolution_count_max": 134,
+            "native_mode_fraction_all": 1.0,
+            "simplified_surrogate_term_fraction": 0.0,
+            "simplified_surrogate_weight_fraction": 0.0,
+            "remaining_surrogate_terms": [],
+            "omitted_realism_terms": [],
+            "runtime_budget_downgrade_applied": false,
+            "runtime_budget_downgrade_reason": null,
+            "debug_exports_enabled": {
+              "trajectory_debug": true,
+              "occupancy_conflict_trace": true,
+              "failure_case_replay": true
+            }
+          },
+          "comparison": {
+            "stable": false,
+            "degraded": true,
+            "failed": false,
+            "inverted": true,
+            "failure_mode": "coordination / congestion collapse",
+            "degradation_signals": [
+              "waiting_growth"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

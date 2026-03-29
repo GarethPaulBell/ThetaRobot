@@ -317,6 +317,12 @@ def _apply_run_overrides(repo_root: Path, cfg: dict[str, Any], overrides: dict[s
     benchmark_name = overrides.get("benchmark_name")
     if benchmark_name is not None:
         cfg["proof_point"]["benchmark_name"] = str(benchmark_name)
+    task_model_overrides = overrides.get("task_model_overrides")
+    if isinstance(task_model_overrides, dict):
+        _deep_update(cfg["task_model"], task_model_overrides)
+    scoring_overrides = overrides.get("scoring_overrides")
+    if isinstance(scoring_overrides, dict):
+        _deep_update(cfg["scoring"], scoring_overrides)
     enabled_archetypes = overrides.get("enabled_motion_archetypes")
     if enabled_archetypes is not None:
         motion_cfg = cfg["task_model"].setdefault("reachable_volume_motion", {})
@@ -325,6 +331,7 @@ def _apply_run_overrides(repo_root: Path, cfg: dict[str, Any], overrides: dict[s
     if enabled_genotype_ids is not None:
         genotype_cfg = cfg["task_model"].setdefault("architecture_genotypes", {})
         genotype_cfg["enabled_ids"] = [str(item) for item in enabled_genotype_ids]
+    if isinstance(task_model_overrides, dict) or enabled_genotype_ids is not None:
         cfg["architecture_genotypes"] = load_machine_genotypes(repo_root, cfg["task_model"], cfg["families"])
     _validate_task_model(cfg["task_model"])
     _validate_scoring(cfg["scoring"])
@@ -336,6 +343,14 @@ def _apply_run_overrides(repo_root: Path, cfg: dict[str, Any], overrides: dict[s
         cfg.get("architecture_genotypes", []),
         allow_partial_catalog_validation=allow_partial_catalog_validation,
     )
+
+
+def _deep_update(target: dict[str, Any], overrides: dict[str, Any]) -> None:
+    for key, value in overrides.items():
+        if isinstance(value, dict) and isinstance(target.get(key), dict):
+            _deep_update(target[key], value)
+            continue
+        target[key] = value
 
 
 def _load_yaml(path: Path, label: str) -> dict[str, Any]:

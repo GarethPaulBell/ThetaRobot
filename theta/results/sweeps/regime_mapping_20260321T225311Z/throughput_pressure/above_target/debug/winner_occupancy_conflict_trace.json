@@ -1,0 +1,790 @@
+{
+  "saved_at_utc": "2026-03-21T22:54:42.845333+00:00",
+  "candidate_id": "s11_g012_rod_triple_fastlane",
+  "genotype_id": "rod_triple_fastlane",
+  "seed": 11,
+  "evaluation_mode": "native_mode",
+  "evaluated_task_count": 124,
+  "occupancy_query_count": 316,
+  "conflict_resolution_count": 127,
+  "conflict_trace_event_count": 92,
+  "conflicts": [
+    {
+      "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+      "scene_id": "cluttered_lane__steady",
+      "scene_detour_required": true,
+      "optimization_tier": "local_optimization",
+      "worker_id": "actuator_1",
+      "arrival_time_s": 0.248095,
+      "proposed_start_time_s": 0.248095,
+      "resolved_start_time_s": 0.534107,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:0.049738",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.286012,
+          "shared_zone_delay_s": 0.063142,
+          "corridor_delay_s": 0.286012,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.063142,
+          "severity": 0.321148,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "stress__destination_loaded_native_feasibility_00_00",
+      "scene_id": "stress__destination_loaded",
+      "scene_detour_required": true,
+      "optimization_tier": "none",
+      "worker_id": "actuator_2",
+      "arrival_time_s": 0.765377,
+      "proposed_start_time_s": 0.765377,
+      "resolved_start_time_s": 1.084984,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_1:cluttered_lane__steady_native_feasibility_00_00:0.605718",
+          "other_scene_id": "cluttered_lane__steady",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.319607,
+          "shared_zone_delay_s": 0.11261,
+          "corridor_delay_s": 0.319607,
+          "pick_zone_delay_s": 0.053407,
+          "place_zone_delay_s": 0.11261,
+          "severity": 0.387414,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_00",
+      "scene_id": "scene_base",
+      "scene_detour_required": false,
+      "optimization_tier": "none",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 1.002764,
+      "proposed_start_time_s": 1.002764,
+      "resolved_start_time_s": 1.571871,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_2:stress__destination_loaded_native_feasibility_00_00:1.147726",
+          "other_scene_id": "stress__destination_loaded",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.569108,
+          "shared_zone_delay_s": 0.348935,
+          "corridor_delay_s": 0.569108,
+          "pick_zone_delay_s": 0.348935,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.798489,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.0,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+      "scene_id": "cluttered_lane__steady",
+      "scene_detour_required": true,
+      "optimization_tier": "local_optimization",
+      "worker_id": "actuator_1",
+      "arrival_time_s": 1.257959,
+      "proposed_start_time_s": 1.483293,
+      "resolved_start_time_s": 2.078154,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:1.639405",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.594861,
+          "shared_zone_delay_s": 0.370913,
+          "corridor_delay_s": 0.594861,
+          "pick_zone_delay_s": 0.370913,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.783343,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "stress__destination_loaded_native_feasibility_00_00",
+      "scene_id": "stress__destination_loaded",
+      "scene_detour_required": true,
+      "optimization_tier": "local_optimization",
+      "worker_id": "actuator_2",
+      "arrival_time_s": 1.725351,
+      "proposed_start_time_s": 1.983966,
+      "resolved_start_time_s": 2.600703,
+      "conflict_count": 2,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_1:cluttered_lane__steady_native_feasibility_00_00:2.130514",
+          "other_scene_id": "cluttered_lane__steady",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.616737,
+          "shared_zone_delay_s": 0.368491,
+          "corridor_delay_s": 0.616737,
+          "pick_zone_delay_s": 0.368491,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.84186,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.0,
+          "blocked_release": false
+        },
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:1.639405",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.157024,
+          "shared_zone_delay_s": 0.0,
+          "corridor_delay_s": 0.157024,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.193512,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_00",
+      "scene_id": "scene_base",
+      "scene_detour_required": false,
+      "optimization_tier": "none",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 1.898908,
+      "proposed_start_time_s": 2.524862,
+      "resolved_start_time_s": 3.088805,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_2:stress__destination_loaded_native_feasibility_00_00:2.640978",
+          "other_scene_id": "stress__destination_loaded",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.563943,
+          "shared_zone_delay_s": 0.330539,
+          "corridor_delay_s": 0.563943,
+          "pick_zone_delay_s": 0.330539,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.727511,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+      "scene_id": "cluttered_lane__steady",
+      "scene_detour_required": true,
+      "optimization_tier": "none",
+      "worker_id": "actuator_1",
+      "arrival_time_s": 2.025518,
+      "proposed_start_time_s": 3.048438,
+      "resolved_start_time_s": 3.73325,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:3.168028",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.684812,
+          "shared_zone_delay_s": 0.373371,
+          "corridor_delay_s": 0.684812,
+          "pick_zone_delay_s": 0.373371,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.780777,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.1,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "stress__destination_loaded_native_feasibility_00_00",
+      "scene_id": "stress__destination_loaded",
+      "scene_detour_required": true,
+      "optimization_tier": "none",
+      "worker_id": "actuator_2",
+      "arrival_time_s": 2.453463,
+      "proposed_start_time_s": 3.52472,
+      "resolved_start_time_s": 3.796524,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:3.168028",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.271804,
+          "shared_zone_delay_s": 0.100641,
+          "corridor_delay_s": 0.271804,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.100641,
+          "severity": 0.301543,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.1,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_00",
+      "scene_id": "scene_base",
+      "scene_detour_required": false,
+      "optimization_tier": "none",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 2.746163,
+      "proposed_start_time_s": 4.230667,
+      "resolved_start_time_s": 4.705691,
+      "conflict_count": 2,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_2:stress__destination_loaded_native_feasibility_00_00:4.240466",
+          "other_scene_id": "stress__destination_loaded",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.475024,
+          "shared_zone_delay_s": 0.297502,
+          "corridor_delay_s": 0.475024,
+          "pick_zone_delay_s": 0.225289,
+          "place_zone_delay_s": 0.297502,
+          "severity": 0.650014,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        },
+        {
+          "other_reservation_id": "actuator_1:cluttered_lane__steady_native_feasibility_00_00:3.834263",
+          "other_scene_id": "cluttered_lane__steady",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.072864,
+          "shared_zone_delay_s": 0.0,
+          "corridor_delay_s": 0.072864,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.201432,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.0,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+      "scene_id": "cluttered_lane__steady",
+      "scene_detour_required": true,
+      "optimization_tier": "none",
+      "worker_id": "actuator_1",
+      "arrival_time_s": 2.993784,
+      "proposed_start_time_s": 4.646673,
+      "resolved_start_time_s": 5.246166,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:4.771241",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.599493,
+          "shared_zone_delay_s": 0.348999,
+          "corridor_delay_s": 0.599493,
+          "pick_zone_delay_s": 0.348999,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.713746,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.1,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "stress__destination_loaded_native_feasibility_00_00",
+      "scene_id": "stress__destination_loaded",
+      "scene_detour_required": true,
+      "optimization_tier": "none",
+      "worker_id": "actuator_2",
+      "arrival_time_s": 3.49454,
+      "proposed_start_time_s": 5.129054,
+      "resolved_start_time_s": 5.310332,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:4.771241",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.181278,
+          "shared_zone_delay_s": 0.0,
+          "corridor_delay_s": 0.181278,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.155639,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.1,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_00",
+      "scene_id": "scene_base",
+      "scene_detour_required": false,
+      "optimization_tier": "none",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 3.742833,
+      "proposed_start_time_s": 5.700473,
+      "resolved_start_time_s": 6.169695,
+      "conflict_count": 2,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_2:stress__destination_loaded_native_feasibility_00_00:5.724380",
+          "other_scene_id": "stress__destination_loaded",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.469221,
+          "shared_zone_delay_s": 0.284944,
+          "corridor_delay_s": 0.469221,
+          "pick_zone_delay_s": 0.23353,
+          "place_zone_delay_s": 0.284944,
+          "severity": 0.634555,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        },
+        {
+          "other_reservation_id": "actuator_1:cluttered_lane__steady_native_feasibility_00_00:5.334790",
+          "other_scene_id": "cluttered_lane__steady",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.081414,
+          "shared_zone_delay_s": 0.0,
+          "corridor_delay_s": 0.081414,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.205707,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.0,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+      "scene_id": "cluttered_lane__steady",
+      "scene_detour_required": true,
+      "optimization_tier": "local_optimization",
+      "worker_id": "actuator_1",
+      "arrival_time_s": 4.012739,
+      "proposed_start_time_s": 6.120175,
+      "resolved_start_time_s": 6.654302,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:6.238834",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.534128,
+          "shared_zone_delay_s": 0.340398,
+          "corridor_delay_s": 0.534128,
+          "pick_zone_delay_s": 0.324278,
+          "place_zone_delay_s": 0.340398,
+          "severity": 0.722462,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "stress__destination_loaded_native_feasibility_00_00",
+      "scene_id": "stress__destination_loaded",
+      "scene_detour_required": true,
+      "optimization_tier": "none",
+      "worker_id": "actuator_2",
+      "arrival_time_s": 4.518959,
+      "proposed_start_time_s": 6.586303,
+      "resolved_start_time_s": 7.159439,
+      "conflict_count": 2,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_1:cluttered_lane__steady_native_feasibility_00_00:6.711141",
+          "other_scene_id": "cluttered_lane__steady",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.573137,
+          "shared_zone_delay_s": 0.340105,
+          "corridor_delay_s": 0.573137,
+          "pick_zone_delay_s": 0.340105,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.741674,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        },
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:6.238834",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.136727,
+          "shared_zone_delay_s": 0.0,
+          "corridor_delay_s": 0.136727,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.233363,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.0,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_00",
+      "scene_id": "scene_base",
+      "scene_detour_required": false,
+      "optimization_tier": "none",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 4.692148,
+      "proposed_start_time_s": 7.082554,
+      "resolved_start_time_s": 7.747018,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_2:stress__destination_loaded_native_feasibility_00_00:7.206346",
+          "other_scene_id": "stress__destination_loaded",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.664464,
+          "shared_zone_delay_s": 0.364081,
+          "corridor_delay_s": 0.664464,
+          "pick_zone_delay_s": 0.364081,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.861313,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.0,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+      "scene_id": "cluttered_lane__steady",
+      "scene_detour_required": true,
+      "optimization_tier": "none",
+      "worker_id": "actuator_1",
+      "arrival_time_s": 4.873154,
+      "proposed_start_time_s": 7.598718,
+      "resolved_start_time_s": 8.386021,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:7.824750",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.787303,
+          "shared_zone_delay_s": 0.0,
+          "corridor_delay_s": 0.787303,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.458651,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.1,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "stress__destination_loaded_native_feasibility_00_00",
+      "scene_id": "stress__destination_loaded",
+      "scene_detour_required": true,
+      "optimization_tier": "none",
+      "worker_id": "actuator_2",
+      "arrival_time_s": 5.329623,
+      "proposed_start_time_s": 8.207661,
+      "resolved_start_time_s": 8.467726,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:7.824750",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.260065,
+          "shared_zone_delay_s": 0.090549,
+          "corridor_delay_s": 0.260065,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.090549,
+          "severity": 0.285582,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.1,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_00",
+      "scene_id": "scene_base",
+      "scene_detour_required": false,
+      "optimization_tier": "none",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 5.665968,
+      "proposed_start_time_s": 8.903516,
+      "resolved_start_time_s": 9.494261,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_2:stress__destination_loaded_native_feasibility_00_00:9.048419",
+          "other_scene_id": "stress__destination_loaded",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.590745,
+          "shared_zone_delay_s": 0.355778,
+          "corridor_delay_s": 0.590745,
+          "pick_zone_delay_s": 0.355778,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.816151,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.0,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+      "scene_id": "cluttered_lane__steady",
+      "scene_detour_required": true,
+      "optimization_tier": "local_optimization",
+      "worker_id": "actuator_1",
+      "arrival_time_s": 5.89889,
+      "proposed_start_time_s": 9.506272,
+      "resolved_start_time_s": 9.998346,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:9.576082",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.492074,
+          "shared_zone_delay_s": 0.292027,
+          "corridor_delay_s": 0.492074,
+          "pick_zone_delay_s": 0.275534,
+          "place_zone_delay_s": 0.292027,
+          "severity": 0.653064,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "stress__destination_loaded_native_feasibility_00_00",
+      "scene_id": "stress__destination_loaded",
+      "scene_detour_required": true,
+      "optimization_tier": "local_optimization",
+      "worker_id": "actuator_2",
+      "arrival_time_s": 6.393516,
+      "proposed_start_time_s": 9.916034,
+      "resolved_start_time_s": 10.533588,
+      "conflict_count": 2,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_1:cluttered_lane__steady_native_feasibility_00_00:10.060695",
+          "other_scene_id": "cluttered_lane__steady",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.617554,
+          "shared_zone_delay_s": 0.367397,
+          "corridor_delay_s": 0.617554,
+          "pick_zone_delay_s": 0.367397,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.841174,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.0,
+          "blocked_release": false
+        },
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:9.576082",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.133114,
+          "shared_zone_delay_s": 0.0,
+          "corridor_delay_s": 0.133114,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.181557,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_00",
+      "scene_id": "scene_base",
+      "scene_detour_required": false,
+      "optimization_tier": "none",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 6.662079,
+      "proposed_start_time_s": 10.420282,
+      "resolved_start_time_s": 10.998451,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_2:stress__destination_loaded_native_feasibility_00_00:10.581314",
+          "other_scene_id": "stress__destination_loaded",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.578169,
+          "shared_zone_delay_s": 0.367414,
+          "corridor_delay_s": 0.578169,
+          "pick_zone_delay_s": 0.367414,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.771498,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "cluttered_lane__steady_native_feasibility_00_00",
+      "scene_id": "cluttered_lane__steady",
+      "scene_detour_required": true,
+      "optimization_tier": "local_optimization",
+      "worker_id": "actuator_1",
+      "arrival_time_s": 6.896799,
+      "proposed_start_time_s": 10.982223,
+      "resolved_start_time_s": 11.482409,
+      "conflict_count": 1,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:11.082845",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.500186,
+          "shared_zone_delay_s": 0.300293,
+          "corridor_delay_s": 0.500186,
+          "pick_zone_delay_s": 0.300293,
+          "place_zone_delay_s": 0.295325,
+          "severity": 0.665386,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "stress__destination_loaded_native_feasibility_00_00",
+      "scene_id": "stress__destination_loaded",
+      "scene_detour_required": true,
+      "optimization_tier": "local_optimization",
+      "worker_id": "actuator_2",
+      "arrival_time_s": 7.169015,
+      "proposed_start_time_s": 11.428503,
+      "resolved_start_time_s": 12.063585,
+      "conflict_count": 2,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_1:cluttered_lane__steady_native_feasibility_00_00:11.557317",
+          "other_scene_id": "cluttered_lane__steady",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.635082,
+          "shared_zone_delay_s": 0.361614,
+          "corridor_delay_s": 0.635082,
+          "pick_zone_delay_s": 0.361614,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.840861,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.003293,
+          "blocked_release": false
+        },
+        {
+          "other_reservation_id": "actuator_0:scene_base_native_feasibility_00_00:11.082845",
+          "other_scene_id": "scene_base",
+          "other_scene_detour_required": false,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.109555,
+          "shared_zone_delay_s": 0.0,
+          "corridor_delay_s": 0.109555,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.169778,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        }
+      ]
+    },
+    {
+      "task_id": "scene_base_native_feasibility_00_00",
+      "scene_id": "scene_base",
+      "scene_detour_required": false,
+      "optimization_tier": "none",
+      "worker_id": "actuator_0",
+      "arrival_time_s": 7.295876,
+      "proposed_start_time_s": 11.89953,
+      "resolved_start_time_s": 12.511507,
+      "conflict_count": 2,
+      "conflicts": [
+        {
+          "other_reservation_id": "actuator_2:stress__destination_loaded_native_feasibility_00_00:12.116560",
+          "other_scene_id": "stress__destination_loaded",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.611976,
+          "shared_zone_delay_s": 0.0,
+          "corridor_delay_s": 0.611976,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.0,
+          "severity": 0.420988,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.05,
+          "blocked_release": true
+        },
+        {
+          "other_reservation_id": "actuator_1:cluttered_lane__steady_native_feasibility_00_00:11.557317",
+          "other_scene_id": "cluttered_lane__steady",
+          "other_scene_detour_required": true,
+          "scene_conditioned": true,
+          "delay_to_release_s": 0.222982,
+          "shared_zone_delay_s": 0.024172,
+          "corridor_delay_s": 0.222982,
+          "pick_zone_delay_s": 0.0,
+          "place_zone_delay_s": 0.024172,
+          "severity": 0.263956,
+          "buffer_gap_m": 0.165,
+          "path_distance_m": 0.036707,
+          "blocked_release": true
+        }
+      ]
+    }
+  ]
+}
