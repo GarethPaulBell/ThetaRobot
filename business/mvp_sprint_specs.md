@@ -658,7 +658,9 @@ The next 2-4 weeks should focus on product hardening rather than adding more sea
 
 - Add a concise "assumptions and confidence" section to the final report.
 - Define in-scope and out-of-scope plant/task conditions.
+- State explicitly when the output should be treated as advisory only versus decision-ready.
 - Add a small reference set of known example scenarios with expected outcomes.
+- Validate each reference scenario end-to-end and record expected rank order so regressions are detectable.
 
 **Priority 3: Operationalization**
 
@@ -670,7 +672,30 @@ The next 2-4 weeks should focus on product hardening rather than adding more sea
 
 - Reframe the report around buyer questions:
   throughput attainment, CapEx envelope, footprint fit, and failure boundaries.
+- Replace engineering metric labels with plain business language (e.g. "estimated ROI payback period", "budget headroom remaining", "reliability risk").
 - Define what constitutes a "decision-ready" recommendation versus a "needs more study" recommendation.
+- Establish a numeric confidence threshold (e.g. weighted score margin) below which the output is automatically flagged as advisory only.
+- Confirm with the product owner that output language and structure are suitable for use in a real sales, design, or procurement conversation before declaring business-ready.
+
+**Priority 5: Operator Workflow**
+
+Addresses Gap #5 — currently there is no defined path for operators to run, iterate, or share results outside of direct repo access.
+
+- Define a documented intake path: how an operator loads, edits, or resubmits a scenario without touching source files.
+- Add a rerun capability that accepts a previous run ID and overrides specific fields (e.g. capex ceiling, target throughput).
+- Implement side-by-side report comparison: given two run outputs, produce a diff summary of rank order and key metric changes.
+- Provide an export path for the executive report (PDF or structured HTML) suitable for sharing outside the technical environment.
+- Define an approval or sign-off step so the operator can mark a report as finalised before sharing externally.
+
+**Priority 6: Production Safeguards**
+
+Addresses Gap #7 — currently the MVP has no logging, provenance, or access controls. This is a hard blocker for any customer-facing or multi-user deployment.
+
+- Add structured audit logging: record each run with timestamp, input file hashes, and output file path.
+- Capture input provenance: store the exact `problem_definition.yaml` and `evaluation_config.yaml` used for each run alongside its output.
+- Implement run metadata retention: keep a run registry (JSON or SQLite) so past results are queryable by run ID, project name, and date.
+- Add consistent error handling standards: all unhandled exceptions must produce a structured error response (code, message, context) rather than a raw traceback.
+- Add basic access control if the HTTP API surface (Priority 1) is exposed outside the local environment: at minimum, API key authentication on all endpoints.
 
 ### Exit Criteria For A Business-Ready MVP
 
