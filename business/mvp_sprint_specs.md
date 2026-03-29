@@ -586,3 +586,98 @@ Sprint 1 ──► Sprint 2 ──► Sprint 3 ──► Sprint 4
 ```
 
 Sprints must be executed in order. No sprint should modify the internal files under `theta/theta_core/` or `theta/evals/`.
+
+---
+
+## Business Readiness Assessment
+
+**Current status:** Technical MVP complete; business-ready MVP not yet complete.
+
+The four sprints above are sufficient to prove the core product loop:
+
+- structured problem intake
+- bounded architecture generation
+- deterministic ranking
+- executive report output
+
+That is enough for an internal demo, technical pilot, or investor narrative. It is not yet enough for a customer-facing, decision-critical product.
+
+### What Is Ready
+
+- The end-to-end engine exists and runs from validated input to ranked output.
+- The interface contract is explicit enough to support a thin API or UI layer.
+- The output report shape is stable enough to drive downstream presentation.
+
+### Business-Ready Gaps
+
+1. **No customer-grade interaction surface**
+   The current MVP is YAML + CLI. A real buyer will need a hosted UI, guided form flow, or stable API endpoint.
+
+2. **No packaging or deployment contract**
+   The MVP currently behaves like a repo-local tool. It still needs an install, runtime, config, and versioning story that can be operated outside the development workspace.
+
+3. **Trust and validation are not yet productized**
+   The benchmark logic is substantial, but there is not yet a concise customer-facing statement of:
+   - what task classes are in scope
+   - what assumptions are fixed
+   - what confidence level the recommendation carries
+   - when the user should treat the output as advisory only
+
+4. **No explicit commercial decision threshold**
+   The current system can rank architectures, but the business product still needs a rule for when a recommendation is strong enough to support a purchase, concept downselect, or sales engagement.
+
+5. **No operator workflow**
+   There is not yet a defined path for:
+   - data intake
+   - scenario editing
+   - reruns
+   - report comparison
+   - export / sharing / approval
+
+6. **No customer-ready reporting language**
+   The executive report is structured, but it is still an engineering artifact. It needs plainer business framing around ROI, trade-off narrative, assumptions, and failure boundaries.
+
+7. **No production safeguards**
+   The MVP still needs:
+   - audit logging
+   - input provenance
+   - run metadata retention
+   - error handling standards
+   - basic authentication / access control if exposed outside internal use
+
+### Recommended Next Phase
+
+The next 2-4 weeks should focus on product hardening rather than adding more search or simulation depth.
+
+**Priority 1: Delivery Surface**
+
+- Build a thin UI or HTTP API on top of the existing schemas and report output.
+- Replace direct YAML editing with guided problem-definition input.
+
+**Priority 2: Trust Layer**
+
+- Add a concise "assumptions and confidence" section to the final report.
+- Define in-scope and out-of-scope plant/task conditions.
+- Add a small reference set of known example scenarios with expected outcomes.
+
+**Priority 3: Operationalization**
+
+- Package the MVP so it can run outside the repo with a repeatable command path.
+- Add environment and dependency documentation for non-developer operators.
+- Add a one-command smoke run for deployment verification.
+
+**Priority 4: Commercial Readiness**
+
+- Reframe the report around buyer questions:
+  throughput attainment, CapEx envelope, footprint fit, and failure boundaries.
+- Define what constitutes a "decision-ready" recommendation versus a "needs more study" recommendation.
+
+### Exit Criteria For A Business-Ready MVP
+
+Theta should be considered business-ready when all of the following are true:
+
+1. A non-technical user can submit a scenario without editing repo files.
+2. The system can be run in a packaged environment with repeatable setup.
+3. The final report clearly states recommendation strength, assumptions, and failure boundaries.
+4. A small library of representative customer scenarios has been validated end-to-end.
+5. The product owner is comfortable using the output in a real sales, design, or procurement conversation.
