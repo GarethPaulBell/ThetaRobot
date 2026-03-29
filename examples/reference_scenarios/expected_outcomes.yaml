@@ -1,0 +1,10 @@
+scenario_01_standard_packing:
+  expected_rank_1_family: "gantry"
+  min_feasible_count: 6
+scenario_02_high_throughput:
+  expected_rank_1_family: "rod_link"
+  min_feasible_count: 1
+scenario_03_cartesian_lane:
+  expected_rank_1_family: "cartesian"
+  min_feasible_count: 10
+product_owner_approved: true

@@ -5,6 +5,8 @@ venv/
 # Python cache/artifacts outside the theta/ subproject
 __pycache__/
 *.py[cod]
+theta_mvp/results/
+theta_mvp/*.egg-info/
 
 # Editor / OS noise at repo root
 .DS_Store

@@ -4,6 +4,9 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from theta_mvp.api.schemas.executive_report import ExecutiveReport
+from theta_mvp.api.schemas.trust_block import AssumptionsBlock, ScopeBlock
+from theta_mvp.reporting.business_language import capex_headroom_label, throughput_attainment_label
 from theta_mvp.reporting.sensitivity_mapper import FailureMode
 from theta_mvp.scoring_and_ranking.tradeoffs import CandidateMetrics
 
@@ -19,6 +22,9 @@ def _median(values: list[float]) -> float:
 def generate_tradeoff_labels(
     candidate: CandidateMetrics,
     shortlist: list[CandidateMetrics],
+    *,
+    throughput_target_pph: float,
+    max_capex_usd: float,
 ) -> list[str]:
     """
     Produces 1–3 plain-English trade-off labels by comparing the candidate
@@ -51,43 +57,63 @@ def generate_tradeoff_labels(
 
     if not labels:
         labels.append("Balanced trade-off")
+    labels.append(throughput_attainment_label(candidate.throughput_pph, throughput_target_pph))
+    if candidate.capex_estimated >= 0.80 * max_capex_usd:
+        labels.append(capex_headroom_label(candidate.capex_estimated, max_capex_usd))
     return labels[:3]
 
 
 def build_executive_report(
+    *,
+    generated_at: datetime,
     project_name: str,
-    problem_ref: str,
     shortlist: list[CandidateMetrics],
     failure_modes_by_id: dict[str, list[FailureMode]],
-) -> dict:
-    """Assembles the executive_report.json structure per §6.3 of the blueprint."""
-    return {
-        "schema_version": "1.0",
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "problem_ref": problem_ref,
-        "project_name": project_name,
-        "recommended_architecture": {
-            "genotype_id": shortlist[0].genotype_id,
-            "family": shortlist[0].family,
-        },
-        "viable_candidates": [
-            {
-                "rank": rank,
-                "genotype_id": candidate.genotype_id,
-                "metrics": {
-                    "throughput_pph": round(candidate.throughput_pph, 1),
-                    "capex_estimated": round(candidate.capex_estimated, 0),
-                    "utilisation_pct": round(candidate.utilisation_pct, 1),
-                },
-                "tradeoffs": generate_tradeoff_labels(candidate, shortlist),
-                "failure_modes": [
-                    failure_mode.description
-                    for failure_mode in failure_modes_by_id.get(candidate.candidate_id, [])
-                ],
-            }
-            for rank, candidate in enumerate(shortlist, start=1)
-        ],
-    }
+    assumptions: AssumptionsBlock,
+    scope: ScopeBlock,
+    recommendation_strength: str,
+    throughput_target_pph: float,
+    max_capex_usd: float,
+) -> ExecutiveReport:
+    """Assembles the canonical ExecutiveReport business artifact."""
+    return ExecutiveReport.model_validate(
+        {
+            "schema_version": "1.0",
+            "generated_at": generated_at.isoformat(),
+            "project_name": project_name,
+            "recommended_architecture": {
+                "genotype_id": shortlist[0].genotype_id,
+                "family": shortlist[0].family,
+            },
+            "viable_candidates": [
+                {
+                    "rank": rank,
+                    "genotype_id": candidate.genotype_id,
+                    "family": candidate.family,
+                    "metrics": {
+                        "throughput_pph": round(candidate.throughput_pph, 1),
+                        "capex_estimated": round(candidate.capex_estimated, 0),
+                        "utilisation_pct": round(candidate.utilisation_pct, 1),
+                        "footprint_m2": round(candidate.footprint_m2, 2),
+                    },
+                    "tradeoffs": generate_tradeoff_labels(
+                        candidate,
+                        shortlist,
+                        throughput_target_pph=throughput_target_pph,
+                        max_capex_usd=max_capex_usd,
+                    ),
+                    "failure_modes": [
+                        failure_mode.description
+                        for failure_mode in failure_modes_by_id.get(candidate.candidate_id, [])
+                    ],
+                }
+                for rank, candidate in enumerate(shortlist, start=1)
+            ],
+            "assumptions": assumptions.model_dump(mode="json"),
+            "scope": scope.model_dump(mode="json"),
+            "recommendation_strength": recommendation_strength,
+        }
+    )
 
 
 def write_executive_report(report: dict, output_path: Path) -> None:

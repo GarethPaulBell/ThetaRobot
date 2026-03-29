@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "theta-mvp"
+version = "0.1.0"
+description = "Business-ready MVP surface for the Theta architecture decision engine."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.0",
+  "jinja2>=3.1.0",
+  "pydantic>=2.8.0",
+  "PyYAML>=6.0",
+  "uvicorn>=0.30.0",
+  "theta-benchmark>=0.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+]
+
+[tool.setuptools]
+package-dir = { "theta_mvp" = "." }
+packages = [
+  "theta_mvp",
+  "theta_mvp.api",
+  "theta_mvp.api.middleware",
+  "theta_mvp.api.routes",
+  "theta_mvp.api.schemas",
+  "theta_mvp.audit",
+  "theta_mvp.reporting",
+  "theta_mvp.search_engine",
+  "theta_mvp.scoring_and_ranking",
+  "theta_mvp.services",
+]
+
+[tool.setuptools.package-data]
+"theta_mvp.reporting" = ["templates/*.jinja2"]

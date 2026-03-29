@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from theta_mvp.api.schemas.http_request import AnalysisRequest
 from theta_mvp.api.schemas.problem_definition import ProblemDefinition
 
 
@@ -30,6 +31,10 @@ def build_constraints(problem: ProblemDefinition, seed: int) -> CandidateConstra
         place_zone_m=problem.task_model.workspace.place_zone_tuple,
         seed=seed,
     )
+
+
+def build_constraints_from_request(request: AnalysisRequest) -> CandidateConstraints:
+    return build_constraints(request.to_problem_definition(), seed=request.seed)
 
 
 def candidate_passes_hard_constraints(

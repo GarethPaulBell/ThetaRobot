@@ -1,0 +1,22 @@
+schema_version: "1.0"
+project_name: "Cartesian Lane Cell"
+throughput_target_pph: 1800
+payload:
+  mass_kg_range: [0.12, 0.25]
+  dimensions_mm_max: [90, 70, 60]
+workspace:
+  pick_zone_m: [1.0, 0.8, 0.3]
+  place_zone_m: [0.6, 0.8, 0.25]
+max_capex_usd: 120000
+max_footprint_m2: 5.0
+allowed_families: ["cartesian"]
+throughput_importance: 0.5
+cost_importance: 0.3
+footprint_importance: 0.2
+seed: 42
+total_candidates: 30
+simulation:
+  time_horizon_s: 3600
+  contention_model: "kinodynamic_replanning"
+sensitivity_analysis:
+  payload_variance_pct: 15

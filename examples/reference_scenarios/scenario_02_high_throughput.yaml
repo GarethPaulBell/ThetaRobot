@@ -1,0 +1,22 @@
+schema_version: "1.0"
+project_name: "High Throughput Cell"
+throughput_target_pph: 5400
+payload:
+  mass_kg_range: [0.12, 0.20]
+  dimensions_mm_max: [80, 60, 50]
+workspace:
+  pick_zone_m: [1.4, 0.9, 0.35]
+  place_zone_m: [0.7, 0.9, 0.25]
+max_capex_usd: 220000
+max_footprint_m2: 7.0
+allowed_families: ["cartesian", "gantry", "rod_link"]
+throughput_importance: 0.5
+cost_importance: 0.3
+footprint_importance: 0.2
+seed: 42
+total_candidates: 30
+simulation:
+  time_horizon_s: 3600
+  contention_model: "kinodynamic_replanning"
+sensitivity_analysis:
+  payload_variance_pct: 15

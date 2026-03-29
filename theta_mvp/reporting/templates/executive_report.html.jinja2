@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ report.project_name }} - Theta Executive Report</title>
+  <style>
+    body { font-family: Georgia, "Times New Roman", serif; margin: 2rem; color: #1e1f1c; background: #f7f3ea; }
+    h1, h2 { font-family: "Trebuchet MS", sans-serif; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; background: white; }
+    th, td { border: 1px solid #c8bda8; padding: 0.6rem; text-align: left; vertical-align: top; }
+    th { background: #e8dbc2; }
+    .badge { display: inline-block; padding: 0.2rem 0.5rem; background: #2f5d50; color: white; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <h1>{{ report.project_name }}</h1>
+  <p><span class="badge">{{ report.recommendation_strength }}</span></p>
+  <h2>Recommendation</h2>
+  <p>{{ report.recommended_architecture.family }} / {{ report.recommended_architecture.genotype_id }}</p>
+  <h2>Shortlist</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Rank</th>
+        <th>Family</th>
+        <th>Genotype</th>
+        <th>Metrics</th>
+        <th>Tradeoffs</th>
+        <th>Failure Modes</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for candidate in report.viable_candidates %}
+      <tr>
+        <td>{{ candidate.rank }}</td>
+        <td>{{ candidate.family }}</td>
+        <td>{{ candidate.genotype_id }}</td>
+        <td>
+          Throughput: {{ candidate.metrics.throughput_pph }} pph<br>
+          CapEx: ${{ "{:,.0f}".format(candidate.metrics.capex_estimated) }}<br>
+          Utilisation: {{ candidate.metrics.utilisation_pct }}%<br>
+          Footprint: {{ candidate.metrics.footprint_m2 }} m^2
+        </td>
+        <td>{{ candidate.tradeoffs | join("; ") }}</td>
+        <td>{{ candidate.failure_modes | join("; ") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <h2>Assumptions</h2>
+  <p>Confidence: {{ report.assumptions.confidence_level }}</p>
+  <p>{{ report.assumptions.confidence_rationale }}</p>
+  <ul>
+    {% for item in report.assumptions.fixed_assumptions %}
+    <li>{{ item }}</li>
+    {% endfor %}
+  </ul>
+  <h2>Scope</h2>
+  <p>{{ report.scope.out_of_scope_rationale }}</p>
+</body>
+</html>

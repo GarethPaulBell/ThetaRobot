@@ -142,11 +142,11 @@ def identify_failure_modes(
     if len(ranked) >= 2:
         top = ranked[0]
         second = ranked[1]
-        score_margin = abs(top.weighted_score - second.weighted_score) / max(abs(top.weighted_score), 1e-9)
+        score_margin = abs(top.weighted_score - second.weighted_score)
         if score_margin < 0.05 and candidate.candidate_id == second.candidate_id:
             failure_modes.append(
                 FailureMode(
-                    description="Rank inversion risk due to <5% score margin versus rank 1",
+                    description="Rank inversion risk due to <0.05 weighted score gap versus rank 1",
                     inversion_condition=f"score_margin={score_margin:.4f}",
                     severity="moderate",
                 )
