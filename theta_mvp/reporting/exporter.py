@@ -11,18 +11,24 @@ TEMPLATE_DIR = Path(__file__).parent / "templates"
 HTML_TEMPLATE = "executive_report.html.jinja2"
 
 
-def export_to_html(report: ExecutiveReport, output_path: Path) -> None:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+def render_html(report: ExecutiveReport | dict) -> str:
+    payload = (
+        report.model_dump(mode="json")
+        if isinstance(report, ExecutiveReport)
+        else ExecutiveReport.model_validate(report).model_dump(mode="json")
+    )
     environment = Environment(
         loader=FileSystemLoader(str(TEMPLATE_DIR)),
         autoescape=select_autoescape(["html", "xml"]),
     )
     template = environment.get_template(HTML_TEMPLATE)
-    output_path.write_text(
-        template.render(report=report.model_dump(mode="json")),
-        encoding="utf-8",
-    )
+    return template.render(report=payload)
 
 
-def mark_finalised(run_id: str, operator_name: str) -> None:
-    registry_mark_finalised(run_id, operator_name)
+def export_to_html(report: ExecutiveReport, output_path: Path) -> None:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(render_html(report), encoding="utf-8")
+
+
+def mark_finalised(run_id: str, operator_id: str) -> None:
+    registry_mark_finalised(run_id, operator_id)

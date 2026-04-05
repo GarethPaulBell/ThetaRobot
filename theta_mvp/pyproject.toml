@@ -8,17 +8,23 @@ version = "0.1.0"
 description = "Business-ready MVP surface for the Theta architecture decision engine."
 requires-python = ">=3.11"
 dependencies = [
+  "alembic>=1.13.0",
   "fastapi>=0.115.0",
   "jinja2>=3.1.0",
   "pydantic>=2.8.0",
+  "PyJWT>=2.9.0",
   "PyYAML>=6.0",
+  "psycopg[binary]>=3.2.0",
+  "SQLAlchemy>=2.0.32",
   "uvicorn>=0.30.0",
   "theta-benchmark>=0.1.0",
 ]
 
 [project.optional-dependencies]
 dev = [
+  "httpx>=0.27.0",
   "pytest>=8.0",
+  "testcontainers>=4.8.0",
 ]
 
 [tool.setuptools]
@@ -30,6 +36,11 @@ packages = [
   "theta_mvp.api.routes",
   "theta_mvp.api.schemas",
   "theta_mvp.audit",
+  "theta_mvp.config",
+  "theta_mvp.config.defaults",
+  "theta_mvp.db",
+  "theta_mvp.db.migrations",
+  "theta_mvp.db.migrations.versions",
   "theta_mvp.reporting",
   "theta_mvp.search_engine",
   "theta_mvp.scoring_and_ranking",
@@ -37,4 +48,10 @@ packages = [
 ]
 
 [tool.setuptools.package-data]
+"theta_mvp" = [
+  "config/defaults/*.yaml",
+  "config/defaults/genotypes/*.yaml",
+  "db/migrations/*.mako",
+  "db/migrations/versions/*.py",
+]
 "theta_mvp.reporting" = ["templates/*.jinja2"]

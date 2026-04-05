@@ -1,0 +1,65 @@
+genotype_id: rod_rail_assist_dual
+display_name: Rod Rail Assist Dual
+family_hint: rod_link_grabber_array
+source: search
+machine:
+  workspace:
+    type: linear_lane
+    dims:
+      x_m: 1.68
+      y_m: 1.08
+      z_m: 0.62
+    sources:
+      - {x_m: 0.06, y_m: 0.12, z_m: 0.12}
+    destinations:
+      - {x_m: 1.24, y_m: 0.9, z_m: 0.12}
+    obstacles: []
+  actuators:
+    - anchor:
+        type: linear_rail
+        params:
+          start_pt: [0.18, 0.24, 0.34]
+          end_pt: [0.88, 0.24, 0.34]
+          rail_travel_x_m: 0.7
+        traction_mu: 0.88
+      morphology:
+        family: rigid_serial
+        params:
+          links: 2
+          link_lengths: [0.58, 0.5]
+          joint_types: [revolute, revolute]
+          base_radius: 0.08
+          stroke_angle_deg: 175.0
+        dynamic_limits:
+          velocity_m_per_s: 2.85
+          acceleration_m_per_s2: 10.9
+      end_effector:
+        type: compliant_claw
+        pickup_envelope: {slots: 2}
+        payload_max: 0.44
+    - anchor:
+        type: linear_rail
+        params:
+          start_pt: [0.8, 0.84, 0.34]
+          end_pt: [1.5, 0.84, 0.34]
+          rail_travel_x_m: 0.7
+        traction_mu: 0.88
+      morphology:
+        family: rigid_serial
+        params:
+          links: 2
+          link_lengths: [0.58, 0.5]
+          joint_types: [revolute, revolute]
+          base_radius: 0.08
+          stroke_angle_deg: 175.0
+        dynamic_limits:
+          velocity_m_per_s: 2.85
+          acceleration_m_per_s2: 10.9
+      end_effector:
+        type: compliant_claw
+        pickup_envelope: {slots: 2}
+        payload_max: 0.44
+  coordination:
+    mode: shared_zone
+    overlap_graph:
+      - [0, 1]

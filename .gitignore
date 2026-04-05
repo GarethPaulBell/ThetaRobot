@@ -13,3 +13,17 @@ theta_mvp/*.egg-info/
 Thumbs.db
 .idea/
 .vscode/
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+.env.local
+.env.*.local
+*.log
+
+# Additional Python Build Artifacts
+build/
+dist/
+*.egg-info/
+

@@ -8,7 +8,12 @@ from theta_mvp.audit.logger import log_event
 
 async def structured_error_handler(request: Request, exc: Exception) -> JSONResponse:
     run_id = getattr(exc, "run_id", None) or request.headers.get("X-Theta-Run-Id", "unknown")
-    log_event(run_id, "ERROR", "unhandled_exception", {"path": str(request.url.path), "error": str(exc)})
+    log_event(
+        None if run_id == "unknown" else run_id,
+        "ERROR",
+        "unhandled_exception",
+        context={"path": str(request.url.path), "error": str(exc)},
+    )
     return JSONResponse(
         status_code=500,
         content={

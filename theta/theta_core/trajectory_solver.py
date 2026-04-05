@@ -9,13 +9,13 @@ from .geometry import (
     enforce_centripetal_limit,
     enforce_internal_reaction_limit,
     enforce_traction_limit,
-    generate_spatiotemporal_buffer,
     inverse_manipulability_penalty,
     manipulability_index,
 )
 from .motion_archetypes import motion_archetype_settings
 from .runtime_types import MachineRuntime, TaskInstance, TrajectorySegment
-from .scene_graph import build_simulation_constraints, polyline_scene_clearance_details
+from .scene_graph import build_simulation_constraints
+from theta_core.genesis_interface import calculate_swept_scene_collision
 
 
 Vector3 = tuple[float, float, float]
@@ -697,12 +697,10 @@ def _evaluate_topology(
 ) -> NativeTrajectoryPlan:
     primary = machine.primary_actuator()
     morphology = primary.geometry.morphology
-    scene_clearance = polyline_scene_clearance_details(
-        topology.waypoints,
-        constraints,
-        extra_radius_m=0.5 * float(morphology.base_radius_m),
-    )
-    if scene_clearance.margin_m < 0.0:
+    urdf_path = str(primary.metadata.get("urdf_path", ""))
+    
+    collision_detected = calculate_swept_scene_collision(urdf_path, list(topology.waypoints))
+    if collision_detected:
         return _failed_plan(topology, task.task_id, speed_scale, "scene_obstacle_collision", scene_context)
     total_mass_kg = float(morphology.mass_kg) + float(task.object_mass_kg)
     size_scale = 1.0 + 0.8 * float(task.object_diameter_m)
@@ -783,13 +781,7 @@ def _evaluate_topology(
                 max_tangential_force = max(max_tangential_force, internal_check.tangential_force_n)
                 traction_margin = min(traction_margin, internal_check.limit_force_n - internal_check.tangential_force_n)
 
-            buffer = generate_spatiotemporal_buffer(
-                primary.geometry.swept_volume,
-                velocity=_scale(direction, speed),
-                max_deceleration_m_per_s2=float(settings["max_deceleration_m_per_s2"]),
-                control_latency_s=primary.state.control_latency_s,
-            )
-            exposure_density = _collision_density(topology, buffer)
+            exposure_density = _collision_density(topology)
             control_effort += (speed * speed + 0.15 * tangential_accel * tangential_accel) * segment_time
             collision_potential += exposure_density * segment_time
             strain_penalty += inverse_manipulability_penalty(manip) * segment_time
@@ -805,7 +797,8 @@ def _evaluate_topology(
             segments.append(segment)
             elapsed_s += segment_time
 
-        scene_clearance_penalty = max(0.0, 0.08 - float(scene_clearance.margin_m))
+        scene_margin = -1.0 if collision_detected else 1.0
+        scene_clearance_penalty = max(0.0, 0.08 - scene_margin)
         objective_cost = (
             float(settings["weights"]["control_effort"]) * control_effort
             + float(settings["weights"]["collision_potential"]) * collision_potential
@@ -831,7 +824,7 @@ def _evaluate_topology(
             vertical_path_m=round(_polyline_vertical_length(topology.waypoints), 6),
             envelope_penalty_m=round(max(0.0, path_length_m - _distance3(topology.waypoints[0], topology.waypoints[-1])), 6),
             calibration_factor=1.0,
-            clearance_margin=round(min(topology.clearance_margin, scene_clearance.margin_m), 6),
+            clearance_margin=round(min(topology.clearance_margin, scene_margin), 6),
             scene_obstacle_count=int(scene_context.obstacle_count),
             scene_generalized_geometry_count=int(scene_context.generalized_geometry_count),
             scene_direct_path_blocked=bool(scene_context.direct_path_blocked),
@@ -840,8 +833,8 @@ def _evaluate_topology(
                 and (scene_context.direct_path_blocked or scene_context.obstacle_pressure >= 0.35)
             ),
             scene_obstacle_pressure=round(float(scene_context.obstacle_pressure), 6),
-            constraining_geometry_id=str(scene_clearance.blocking_obstacle_id or scene_context.direct_path_blocking_id or ""),
-            constraining_geometry_type=str(scene_clearance.blocking_obstacle_type or scene_context.direct_path_blocking_type or ""),
+            constraining_geometry_id=str("genesis_sim_block" if collision_detected else scene_context.direct_path_blocking_id or ""),
+            constraining_geometry_type=str("mesh" if collision_detected else scene_context.direct_path_blocking_type or ""),
             refinement_tier=str(topology.refinement_tier),
             refined_from_archetype=str(topology.refined_from_archetype),
             refinement_iteration=int(topology.refinement_iteration),
@@ -936,28 +929,25 @@ def _scene_path_context(
     workspace = machine.workspace
     pick = task.pick_point
     place = task.place_point
-    morphology = machine.primary_actuator().geometry.morphology
+    primary = machine.primary_actuator()
+    morphology = primary.geometry.morphology
     corridor_radius = 0.5 * float(task.object_diameter_m) + 0.5 * float(morphology.base_radius_m)
-    direct_clearance = polyline_scene_clearance_details(
-        (pick, place),
-        constraints,
-        extra_radius_m=corridor_radius,
-    )
+    urdf_path = str(primary.metadata.get("urdf_path", ""))
+    direct_collision = calculate_swept_scene_collision(urdf_path, [pick, place])
+    
     obstacle_pressure = _scene_obstacle_pressure(constraints, pick, place, corridor_radius)
     preferred_shell_y = _preferred_detour_side_y(workspace, constraints, pick, place, corridor_radius)
     preferred_arc_mid_y = 0.5 * (0.5 * (float(pick[1]) + float(place[1])) + preferred_shell_y)
     return _ScenePathContext(
         obstacle_count=len(tuple(getattr(constraints, "obstacles", ()))),
         generalized_geometry_count=int(getattr(constraints, "generalized_object_count", 0)),
-        direct_path_clearance_margin=round(float(direct_clearance.margin_m), 6),
-        direct_path_blocked=bool(
-            direct_clearance.margin_m < max(0.01, float(getattr(constraints, "clearance_margin_m", 0.02)))
-        ),
+        direct_path_clearance_margin=-1.0 if direct_collision else 1.0,
+        direct_path_blocked=direct_collision,
         obstacle_pressure=round(float(obstacle_pressure), 6),
         preferred_shell_y=round(float(preferred_shell_y), 6),
         preferred_arc_mid_y=round(float(preferred_arc_mid_y), 6),
-        direct_path_blocking_id=direct_clearance.blocking_obstacle_id,
-        direct_path_blocking_type=direct_clearance.blocking_obstacle_type,
+        direct_path_blocking_id="genesis_sim_block" if direct_collision else None,
+        direct_path_blocking_type="mesh" if direct_collision else None,
     )
 
 
@@ -1027,9 +1017,8 @@ def _runtime_manipulability(machine: MachineRuntime, topology: _PathTopology, re
     return max(0.1, 1.35 - 0.22 * topology.packaging_violation_risk - 0.2 * envelope_term)
 
 
-def _collision_density(topology: _PathTopology, buffer: Any) -> float:
-    reference_radius = max(0.04, float(buffer.base_volume.reference_radius_m))
-    buffer_gain = 1.0 + float(buffer.forward_extension_m) / reference_radius
+def _collision_density(topology: _PathTopology) -> float:
+    buffer_gain = 1.0
     clearance_risk = max(0.0, -float(topology.clearance_margin))
     zone_density = (
         0.7 * float(topology.shared_volume_exposure)

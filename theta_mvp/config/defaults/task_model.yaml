@@ -1,0 +1,195 @@
+object_type: fruit_like_spheres
+diameter_mm: [70, 100]
+mass_g: [150, 300]
+
+pick_region_m: [1.2, 0.8, 0.3]
+place_region_m: [0.4, 0.8, 0.2]
+footprint_limit_m: [1.8, 1.2]
+height_limit_m: 1.8
+
+task_type: pick_transport_place
+throughput_target_fruit_per_s: 3.0
+evaluation_horizon_s: 30.0
+arrival_process:
+  type: deterministic_rate
+  rate_fruit_per_s: 3.0
+
+max_effector_velocity_m_per_s: 3.0
+max_effector_acceleration_m_per_s2: 12.0
+bruising_sensitive: true
+
+handling_variability:
+  settle_time_s: [0.08, 0.18]
+  arrival_jitter_fraction: 0.08
+  service_time_jitter_fraction: 0.1
+  diameter_velocity_sensitivity: 0.18
+  mass_acceleration_sensitivity: 0.12
+  bruising_speed_scale: 0.9
+
+source_flow:
+  burst_probability: 0.08
+  burst_length_tasks: [2, 4]
+  burst_interval_scale: [0.45, 0.75]
+  recovery_interval_scale: [1.15, 1.4]
+
+place_congestion:
+  enabled: true
+  lane_count: 3
+  local_delay_s: [0.03, 0.08]
+  occupancy_window_s: 0.25
+  same_lane_penalty_s: [0.05, 0.14]
+  cross_lane_spill_probability: 0.06
+
+failure_handling:
+  grasp_failure_probability: 0.03
+  diameter_failure_sensitivity: 0.08
+  mass_failure_sensitivity: 0.06
+  retry_service_fraction: 0.55
+  max_retries: 1
+  skip_after_failure_probability: 0.35
+  regrasp_settle_time_s: [0.04, 0.09]
+
+architecture_genotypes:
+  benchmark_mode: genotype_catalog
+  directory: benchmark/genotypes
+  min_enabled_per_family: 5
+  min_feasible_unique_per_family: 2
+  enabled_ids:
+    - cartesian_baseline_nominal
+    - cartesian_dense_dual_grip
+    - cartesian_wide_clearance
+    - cartesian_tall_clearance
+    - cartesian_fast_dual_grip
+    - gantry_compact_dual
+    - gantry_wide_clearance
+    - baseline_gantry_multi_head
+    - gantry_dense_heads
+    - gantry_tall_clearance
+    - baseline_rod_link_array
+    - rod_dual_longstroke
+    - rod_triple_fastlane
+    - rod_fixedpoint_widearc
+    - rod_rail_assist_dual
+  outer_loop_objective:
+    throughput_weight: 1.0
+    collision_risk_weight: 0.9
+    complexity_weight: 0.16
+    footprint_weight: 0.12
+    robustness_weight: 0.25
+
+# Stage 6 native reachability uses a tiny deterministic task grid so that
+# genotype-backed feasibility stays cheap enough for benchmark precheck while
+# still being conditioned on literal pick/place points in the represented lane.
+native_feasibility:
+  samples_per_axis: 2
+  max_tasks: 9
+  min_task_feasible_fraction: 0.6
+  min_source_access_fraction: 0.75
+  min_destination_access_fraction: 0.75
+  clearance_margin_m: 0.02
+  corridor_margin_m: 0.02
+
+# Stage 7 upgrades the inner loop from a scalar transfer-time estimate to a
+# deterministic benchmark planner over sampled tasks. The planner remains
+# benchmark-grade rather than globally optimal, but all timing on the native
+# path now comes from explicit candidate trajectories.
+native_motion_planner:
+  speed_scales: [0.7, 0.85, 1.0]
+  horizon_s: 6.0
+  iteration_cap: 16
+  refinement_offset_scales: [1.25, 1.55]
+  refinement_lift_step_m: 0.06
+  brake_yield_pause_s: 0.18
+
+# Phase 12.5b adds a bounded local-optimization replan loop on the native path.
+# The benchmark is still deterministic and runtime-bounded, but occupancy and
+# disturbed execution can now feed back a materially revised path.
+replanning_optimization:
+  enabled: true
+  occupancy_aware_active: true
+  iteration_cap: 6
+  lateral_shift_scales: [1.0, 1.4, 1.8]
+  vertical_lift_step_m: 0.05
+  min_clearance_gain_m: 0.015
+  min_waypoint_shift_m: 0.04
+  max_objective_cost_scale: 1.3
+
+# Phase 12.3 adds benchmark-scale execution perturbation and recovery to the
+# authoritative native path. This is not full middleware-level control, but it
+# does make execution timing depend on disturbed state rather than only nominal
+# plan duration.
+execution_uncertainty:
+  enabled: true
+  arrival_perturbation_s: [0.0, 0.04]
+  latency_spread_s: [0.01, 0.05]
+  response_time_scale: [0.97, 1.12]
+  state_estimation_error_m: [0.01, 0.012, 0.006]
+  grasp_execution_error_m: [0.012, 0.014, 0.008]
+  place_execution_error_m: [0.01, 0.012, 0.008]
+  recovery_state_error_trigger_m: 0.025
+  recovery_clearance_margin_trigger_m: 0.05
+  recovery_delay_s: [0.08, 0.2]
+  replan_delay_s: [0.12, 0.28]
+  replan_on_scene_blocking: true
+  max_recovery_attempts: 1
+
+# Stage 10 makes the native benchmark legible as an engineering artifact:
+# budget status, replay exports, and conflict traces are all explicit outputs.
+production_benchmark:
+  candidate_runtime_budget_s: 1.0
+  benchmark_runtime_budget_s: 60.0
+  sensitivity_runtime_budget_s: 5.0
+  debug_max_serialized_tasks: 4
+  debug_max_conflicts: 24
+  export_trajectory_debug: true
+  export_occupancy_conflict_trace: true
+  export_failure_case_replay: true
+
+# Phase 11 adds deterministic scene variants and obstacle-aware benchmark tasks.
+scene_realism:
+  enabled: true
+  scene_variant_count: 4
+  benchmark_scene_presets: [scene_base, cluttered_lane, asymmetric_lane, stress]
+  max_tasks_per_scene: 4
+  generalized_geometry_active: true
+  supported_geometry_types: [sphere, box, capsule, polygon_prism, compound]
+  synthetic_obstacle_radius_scale: 0.08
+  synthetic_obstacle_lateral_offset_scale: 0.18
+  obstacle_clearance_margin_m: 0.03
+  obstacle_height_fraction: 0.32
+  source_state_offsets_m: [[0.0, 0.0, 0.0], [0.0, 0.06, 0.0], [0.0, -0.04, 0.0]]
+  destination_state_offsets_m: [[0.0, 0.0, 0.0], [0.0, -0.06, 0.0], [0.0, 0.04, 0.0]]
+
+# Phase 11.4 makes the active run mode explicit: Theta can now say whether a
+# run is benchmark-native, a scene-realistic bridge, or a future full
+# simulation. This keeps reports and audits honest about current fidelity.
+simulation_bridge:
+  mode_label: scene_realistic_bridge
+  scene_fidelity_level: deterministic_multi_scene_lane
+  occupancy_precision_mode: indexed_polyline_windows
+  obstacle_aware_planning_active: true
+  full_simulation_ready: false
+  not_full_simulation_reasons:
+    - no arbitrary scene-mesh collision geometry
+    - no globally optimal replanning-grade trajectory optimization
+
+reachable_volume_motion:
+  enabled_archetypes:
+    - direct_corridor
+    - vertical_first
+    - safe_shell
+    - arc_detour
+    - brake_and_yield
+  zonal_workspace:
+    source_local:
+      radius_scale: 0.18
+    destination_local:
+      radius_scale: 0.16
+    shared_corridor:
+      radius_m: 0.2
+    high_clearance:
+      clearance_bias_m: 0.02
+    safe_shell:
+      margin_m: 0.12
+    congested_release_band:
+      radius_scale: 0.18

@@ -10,6 +10,8 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "PyYAML>=6.0",
+  "genesis-world>=0.1.0",
+  "urdfpy>=0.0.22",
 ]
 
 [project.optional-dependencies]

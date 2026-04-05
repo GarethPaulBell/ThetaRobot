@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
-import yaml
 from theta_core.architecture_generator import generate_family_balanced_candidates
 from theta_core.architecture_language import parse_family_specs
 from theta_core.reachability import precheck_reachability
@@ -13,24 +11,13 @@ from theta_mvp.search_engine.constraints import (
     CandidateConstraints,
     candidate_passes_hard_constraints,
 )
+from theta_mvp.config_loader import load_named_benchmark_yaml
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-_FAMILIES_YAML = _REPO_ROOT / "theta" / "benchmark" / "families.yaml"
-_TASK_MODEL_YAML = _REPO_ROOT / "theta" / "benchmark" / "task_model.yaml"
-_COST_MODEL_YAML = _REPO_ROOT / "theta" / "benchmark" / "cost_model.yaml"
-_SCORING_YAML = _REPO_ROOT / "theta" / "benchmark" / "scoring.yaml"
 _DEFAULT_TOTAL_CANDIDATES = 30
 
 
-def _load_yaml(path: Path) -> dict[str, Any]:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict):
-        raise ValueError(f"Expected a mapping in {path}")
-    return raw
-
-
 def _build_task_model(constraints: CandidateConstraints) -> dict[str, Any]:
-    task_model_raw = _load_yaml(_TASK_MODEL_YAML)
+    task_model_raw = load_named_benchmark_yaml("task_model")
     task_model_raw["throughput_target_fruit_per_s"] = constraints.throughput_target_per_s
     task_model_raw["pick_region_m"] = list(constraints.pick_zone_m)
     task_model_raw["place_region_m"] = list(constraints.place_zone_m)
@@ -47,11 +34,11 @@ def load_task_model_config(constraints: CandidateConstraints) -> dict[str, Any]:
 
 
 def load_cost_model_config() -> dict[str, Any]:
-    return _load_yaml(_COST_MODEL_YAML)
+    return load_named_benchmark_yaml("cost_model")
 
 
 def load_scoring_config(constraints: CandidateConstraints) -> dict[str, Any]:
-    scoring_raw = _load_yaml(_SCORING_YAML)
+    scoring_raw = load_named_benchmark_yaml("scoring")
     primary_objective = dict(scoring_raw.get("primary_objective", {}))
     primary_objective["throughput_target_fruit_per_s"] = constraints.throughput_target_per_s
     scoring_raw["primary_objective"] = primary_objective
@@ -66,9 +53,9 @@ def generate_feasible_candidates(
     Returns candidates that pass reachability pre-check AND hard constraints.
     Does not score. Order is deterministic for a given seed.
     """
-    families_raw = _load_yaml(_FAMILIES_YAML)
+    families_raw = load_named_benchmark_yaml("families")
     task_model_raw = _build_task_model(constraints)
-    cost_model_raw = _load_yaml(_COST_MODEL_YAML)
+    cost_model_raw = load_named_benchmark_yaml("cost_model")
 
     family_specs = parse_family_specs(families_raw, constraints.internal_families)
     candidates = generate_family_balanced_candidates(

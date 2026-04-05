@@ -1,0 +1,58 @@
+genotype_id: cartesian_dense_dual_grip
+display_name: Cartesian Dense Dual Grip
+family_hint: cartesian_multi_arm
+source: search
+machine:
+  workspace:
+    type: linear_lane
+    dims:
+      x_m: 1.32
+      y_m: 0.88
+      z_m: 0.42
+    sources:
+      - {x_m: 0.0, y_m: 0.0, z_m: 0.0}
+    destinations:
+      - {x_m: 1.2, y_m: 0.82, z_m: 0.0}
+    obstacles: []
+  actuators:
+    - anchor:
+        type: linear_rail
+        params: {anchor_x_m: 0.3, anchor_y_m: 0.2, rail_travel_x_m: 1.32}
+        traction_mu: 0.8
+      morphology:
+        family: telescoping
+        params: {travel_x_m: 1.32, travel_y_m: 0.88, travel_z_m: 0.42, frame_overhang_m: 0.06}
+        dynamic_limits: {velocity_m_per_s: 2.9, acceleration_m_per_s2: 11.5}
+      end_effector:
+        type: vacuum_gripper
+        pickup_envelope: {slots: 2}
+        payload_max: 0.48
+    - anchor:
+        type: linear_rail
+        params: {anchor_x_m: 0.66, anchor_y_m: 0.44, rail_travel_x_m: 1.32}
+        traction_mu: 0.8
+      morphology:
+        family: telescoping
+        params: {travel_x_m: 1.32, travel_y_m: 0.88, travel_z_m: 0.42, frame_overhang_m: 0.06}
+        dynamic_limits: {velocity_m_per_s: 2.9, acceleration_m_per_s2: 11.5}
+      end_effector:
+        type: vacuum_gripper
+        pickup_envelope: {slots: 2}
+        payload_max: 0.48
+    - anchor:
+        type: linear_rail
+        params: {anchor_x_m: 1.02, anchor_y_m: 0.68, rail_travel_x_m: 1.32}
+        traction_mu: 0.8
+      morphology:
+        family: telescoping
+        params: {travel_x_m: 1.32, travel_y_m: 0.88, travel_z_m: 0.42, frame_overhang_m: 0.06}
+        dynamic_limits: {velocity_m_per_s: 2.9, acceleration_m_per_s2: 11.5}
+      end_effector:
+        type: vacuum_gripper
+        pickup_envelope: {slots: 2}
+        payload_max: 0.48
+  coordination:
+    mode: shared_zone
+    overlap_graph:
+      - [0, 1]
+      - [1, 2]

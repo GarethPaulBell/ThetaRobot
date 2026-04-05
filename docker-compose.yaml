@@ -1,0 +1,59 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: theta
+      POSTGRES_USER: theta
+      POSTGRES_PASSWORD: theta
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U theta -d theta"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - theta-db:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: .
+      dockerfile: theta_mvp/Dockerfile
+    environment:
+      THETA_DATABASE_URL: postgresql+psycopg://theta:theta@db:5432/theta
+      THETA_BOOTSTRAP_EMAIL: operator@theta.local
+      THETA_BOOTSTRAP_PASSWORD: theta-operator
+      THETA_BOOTSTRAP_DISPLAY_NAME: Theta Operator
+      THETA_BOOTSTRAP_ROLE: operator
+      THETA_AUTH_SECRET: change-me-before-production
+      THETA_COOKIE_SECURE: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health').read()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: theta_ui/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  theta-db:

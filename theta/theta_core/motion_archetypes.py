@@ -5,12 +5,9 @@ from functools import lru_cache
 import math
 from typing import Any
 
-from .geometry import (
-    AnchorState as GeometryAnchorState,
-    ActuatorMorphology as GeometryActuatorMorphology,
-    ActuatorState as GeometryActuatorState,
-    generate_swept_volume,
-)
+from .urdf_generator import build_urdf_for_candidate
+from .genesis_interface import pull_dynamic_limits_from_urdf
+from .geometry import AnchorState as GeometryAnchorState
 from .runtime_types import ActuatorRuntime, TaskInstance, task_instance_to_mapping
 
 
@@ -64,11 +61,9 @@ class MotionPlanBundle:
 
 @dataclass(frozen=True)
 class MotionActuatorGeometry:
-    morphology: GeometryActuatorMorphology
-    state: GeometryActuatorState
-
-    def swept_volume(self):
-        return generate_swept_volume(self.morphology, self.state)
+    urdf_path: str
+    dynamic_limits: dict[str, float]
+    state_q: tuple[float, ...]
 
 
 def build_motion_actuator_geometry(
@@ -81,43 +76,25 @@ def build_motion_actuator_geometry(
     timestamp_s: float = 0.0,
 ) -> MotionActuatorGeometry:
     if isinstance(candidate, ActuatorRuntime):
+        urdf_path = str(candidate.metadata.get("urdf_path", ""))
         return MotionActuatorGeometry(
-            morphology=candidate.geometry.morphology,
-            state=candidate.state.to_geometry_state(),
+            urdf_path=urdf_path,
+            dynamic_limits=dict(candidate.dynamic_limits),
+            state_q=candidate.state.internal_state,
         )
     params = candidate.get("parameters", {})
     family = str(candidate.get("family", ""))
     mover_count = max(1, int(candidate.get("mover_count", 1)))
-    morphology_family, spine_length_m, base_radius_m, tip_radius_m, link_lengths_m, dynamic_limits = _candidate_morphology_terms(
-        family,
-        params,
-        mover_count,
-    )
-    morphology = GeometryActuatorMorphology(
-        family=morphology_family,
-        spine_length_m=spine_length_m,
-        base_radius_m=base_radius_m,
-        tip_radius_m=tip_radius_m,
-        link_lengths_m=link_lengths_m,
+    
+    urdf_path = build_urdf_for_candidate(family, params, mover_count)
+    dynamic_limits = pull_dynamic_limits_from_urdf(urdf_path)
+    state_q = _candidate_internal_state(candidate)
+
+    return MotionActuatorGeometry(
+        urdf_path=urdf_path,
         dynamic_limits=dynamic_limits,
-        mass_kg=float(dynamic_limits.get("mass_kg", 1.0)),
+        state_q=state_q,
     )
-    anchor = GeometryAnchorState(
-        position=tuple(float(value) for value in anchor_position),
-        velocity=tuple(float(value) for value in anchor_velocity),
-        normal_force=tuple(float(value) for value in normal_force),
-        traction_mu=float(traction_mu),
-        max_deceleration_m_per_s2=float(dynamic_limits.get("max_deceleration_m_per_s2", 4.0)),
-        control_latency_s=float(dynamic_limits.get("control_latency_s", 0.0)),
-    )
-    state = GeometryActuatorState(
-        q=_candidate_internal_state(candidate),
-        anchor=anchor,
-        twist_rad=float(dynamic_limits.get("twist_rad", 0.0)),
-        rib_scale=float(dynamic_limits.get("rib_scale", 1.0)),
-        timestamp_s=float(timestamp_s),
-    )
-    return MotionActuatorGeometry(morphology=morphology, state=state)
 
 
 def motion_archetype_settings(task_model: dict[str, Any]) -> dict[str, Any]:
@@ -145,77 +122,6 @@ def motion_archetype_settings(task_model: dict[str, Any]) -> dict[str, Any]:
             for zone in WORKSPACE_ZONES
         },
     }
-
-
-def _candidate_morphology_terms(
-    family: str,
-    params: dict[str, Any],
-    mover_count: int,
-) -> tuple[str, float, float, float, tuple[float, ...], dict[str, float | bool]]:
-    if family == "cartesian_multi_arm":
-        travel_x = float(params.get("travel_x_m", 1.0))
-        travel_y = float(params.get("travel_y_m", 0.6))
-        travel_z = float(params.get("travel_z_m", 0.3))
-        grippers = max(1, int(params.get("grippers_per_arm", 1)))
-        spacing = float(params.get("arm_spacing_m", 0.25))
-        mass_kg = 6.0 + 0.8 * mover_count + 0.25 * grippers
-        radius = 0.04 + 0.008 * max(0, grippers - 1)
-        return (
-            "telescoping",
-            max(travel_x, travel_y, travel_z),
-            radius,
-            max(0.02, 0.8 * radius),
-            tuple(),
-            {
-                "mass_kg": mass_kg,
-                "max_deceleration_m_per_s2": max(2.0, 8.0 - 2.0 * max(0.0, 0.2 - spacing)),
-                "control_latency_s": 0.02,
-                "rib_scale": 1.0,
-            },
-        )
-    if family == "rod_link_grabber_array":
-        carriage = float(params.get("carriage_travel_x_m", 1.0))
-        rod_length = float(params.get("rod_length_m", 0.5))
-        pivot_spacing = float(params.get("pivot_spacing_m", 0.4))
-        stroke_angle = float(params.get("stroke_angle_deg", 90.0))
-        grippers = max(1, int(params.get("grippers_per_rod", 1)))
-        radius = 0.035 + 0.005 * max(0, grippers - 1)
-        curvature = math.radians(stroke_angle) / max(0.25, rod_length + carriage)
-        return (
-            "spine_sweep",
-            carriage + rod_length,
-            radius,
-            max(0.02, 0.75 * radius),
-            tuple(),
-            {
-                "mass_kg": 4.5 + 0.7 * mover_count + 0.4 * rod_length,
-                "max_deceleration_m_per_s2": max(1.5, 6.5 - 1.5 * max(0.0, 0.4 - pivot_spacing)),
-                "control_latency_s": 0.03,
-                "rib_scale": 1.0,
-                "twist_rad": 0.0,
-                "nominal_curvature_m_inv": curvature,
-            },
-        )
-    span_x = float(params.get("gantry_span_x_m", 1.0))
-    span_y = float(params.get("gantry_span_y_m", 0.8))
-    z_lift = float(params.get("z_lift_m", 0.3))
-    head_count = max(1, int(params.get("head_count", 1)))
-    head_spacing = float(params.get("head_spacing_m", 0.18))
-    link_lengths = (span_x, 0.5 * span_y, z_lift)
-    radius = 0.05 + 0.004 * max(0, head_count - 1)
-    return (
-        "rigid_serial",
-        sum(link_lengths),
-        radius,
-        max(0.025, 0.7 * radius),
-        link_lengths,
-        {
-            "mass_kg": 8.0 + 0.6 * mover_count + 0.2 * head_count,
-            "max_deceleration_m_per_s2": max(1.8, 7.2 - 1.5 * max(0.0, 0.12 - head_spacing)),
-            "control_latency_s": 0.025,
-            "rib_scale": 1.0,
-        },
-    )
 
 
 def _candidate_internal_state(candidate: dict[str, Any]) -> tuple[float, ...]:

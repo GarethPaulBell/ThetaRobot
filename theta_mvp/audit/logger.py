@@ -1,25 +1,26 @@
 from __future__ import annotations
 
-import json
-from datetime import datetime, timezone
-from pathlib import Path
-
-LOG_PATH = Path(__file__).resolve().parents[1] / "results" / "logs" / "audit.jsonl"
+from theta_mvp.audit.schema import AuditEventRecord
+from theta_mvp.db.repository import save_audit_event
+from theta_mvp.db.session import create_session
 
 
 def log_event(
-    run_id: str,
+    run_id: str | None,
     level: str,
     message: str,
+    event_type: str | None = None,
+    *,
+    user_id: str | None = None,
     context: dict | None = None,
-) -> None:
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "run_id": run_id,
-        "level": level,
-        "message": message,
-        "context": context or {},
-    }
-    with LOG_PATH.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(payload, sort_keys=True) + "\n")
+) -> AuditEventRecord:
+    with create_session() as session:
+        return save_audit_event(
+            session,
+            level=level,
+            event_type=event_type or message,
+            message=message,
+            run_id=run_id,
+            user_id=user_id,
+            context=context,
+        )

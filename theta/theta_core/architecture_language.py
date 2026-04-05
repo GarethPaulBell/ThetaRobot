@@ -2,11 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 
 
-SUPPORTED_FAMILIES = {
-    "cartesian_multi_arm",
-    "rod_link_grabber_array",
-    "gantry_multi_head",
-}
+# SUPPORTED_FAMILIES relies on the urdf_generator capabilities now instead of a static set.
 
 
 @dataclass(frozen=True)
@@ -24,10 +20,6 @@ def parse_family_specs(raw: dict[str, Any], enabled_families: list[str]) -> dict
     families = raw.get("families")
     if not isinstance(families, dict):
         raise ValueError("families.yaml must contain a top-level 'families' mapping")
-
-    unknown = sorted(set(enabled_families) - set(SUPPORTED_FAMILIES))
-    if unknown:
-        raise ValueError(f"Unsupported families in proof_point.yaml: {unknown}")
 
     missing = sorted(set(enabled_families) - set(families.keys()))
     if missing:

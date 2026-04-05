@@ -1,0 +1,7 @@
+.git
+.venv
+.pytest_cache
+theta/results
+theta_mvp/tests
+theta_ui/node_modules
+theta_ui/dist

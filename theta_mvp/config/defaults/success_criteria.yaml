@@ -1,0 +1,24 @@
+success_criteria:
+  robust_winner:
+    conditions:
+      - winner_beats_baseline_in_majority_of_seeds
+      - winner_survives_mild_cost_perturbations
+      - family_search_coverage_is_balanced
+      - benchmark_config_is_reproducible
+
+  conditional_winner:
+    conditions:
+      - winner_beats_baseline_under_some_assumptions
+      - winner_fails_under_other_reasonable_assumptions
+
+  no_clear_winner:
+    conditions:
+      - top_families_trade_positions_frequently
+      - margins_are_small
+
+  benchmark_inconclusive:
+    conditions:
+      - poor_search_coverage
+      - unstable_results_across_seeds
+      - representation_bias_detected
+      - scoring_or_cost_model_changed_without_versioning

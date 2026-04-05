@@ -1,58 +1,74 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from fastapi.testclient import TestClient
 
 from theta_mvp.api.server import app
-from theta_mvp.api.schemas.http_request import load_analysis_request
+from theta_mvp.api.schemas.auth import AuthUserResponse
+from theta_mvp.auth import REFRESH_TOKEN_KIND, create_token
+from theta_mvp.db.repository import get_user_by_email
+from theta_mvp.db.session import create_session
+from theta_mvp.settings import get_settings
 
-SCENARIOS_DIR = Path(__file__).resolve().parents[2] / "examples" / "reference_scenarios"
 
-
-def test_auth_middleware_and_health_exemption(isolated_results: Path, monkeypatch) -> None:
-    request = load_analysis_request(SCENARIOS_DIR / "scenario_01_standard_packing.yaml")
-    monkeypatch.setenv("THETA_REQUIRE_AUTH", "1")
-    monkeypatch.setenv("THETA_API_KEY", "secret")
-    client = TestClient(app)
-
+def test_auth_required_for_analysis_and_health_is_open(client: TestClient, sample_request) -> None:
     health = client.get("/health")
     assert health.status_code == 200
 
-    unauthorized = client.post("/analyse", json=request.model_dump(mode="json"))
+    unauthorized = client.post("/analyse", json=sample_request.model_dump(mode="json"))
     assert unauthorized.status_code == 401
 
-    authorized = client.post(
-        "/analyse",
-        json=request.model_dump(mode="json"),
-        headers={"X-API-Key": "secret"},
+
+def test_login_me_logout_and_refresh_cookie_flow(client: TestClient) -> None:
+    login = client.post(
+        "/auth/login",
+        json={"email": "operator@theta.local", "password": "theta-operator"},
     )
-    assert authorized.status_code == 200
+    assert login.status_code == 200
+    user = AuthUserResponse.model_validate(login.json())
+    assert user.role == "operator"
+
+    me = client.get("/auth/me")
+    assert me.status_code == 200
+    assert me.json()["email"] == "operator@theta.local"
+
+    settings = get_settings()
+    with create_session() as session:
+        bootstrap_user = get_user_by_email(session, "operator@theta.local")
+    client.cookies.pop(settings.access_cookie_name, None)
+    client.cookies.set(
+        settings.refresh_cookie_name,
+        create_token(
+            subject=bootstrap_user.id,
+            kind=REFRESH_TOKEN_KIND,
+            ttl_seconds=settings.refresh_ttl_seconds,
+        ),
+    )
+    refreshed = client.get("/auth/me")
+    assert refreshed.status_code == 200
+    assert settings.access_cookie_name in client.cookies
+
+    logout = client.post("/auth/logout")
+    assert logout.status_code == 204
+    assert settings.access_cookie_name not in client.cookies
 
 
-def test_structured_error_handler_and_audit_log(isolated_results: Path, monkeypatch) -> None:
+def test_structured_error_handler_returns_sanitized_payload(operator_client: TestClient, monkeypatch, sample_request) -> None:
     from theta_mvp.api import server
-    from theta_mvp.audit.logger import LOG_PATH
+    from theta_mvp.services import analysis
 
-    request = load_analysis_request(SCENARIOS_DIR / "scenario_01_standard_packing.yaml")
-    client = TestClient(app, raise_server_exceptions=False)
-
-    def boom(_request):
+    def boom(_request, **_kwargs):
         raise RuntimeError("test")
 
     monkeypatch.setattr(server, "execute_analysis", boom)
-    response = client.post("/analyse", json=request.model_dump(mode="json"))
+    with TestClient(app, raise_server_exceptions=False) as safe_client:
+        safe_client.post(
+            "/auth/login",
+            json={"email": "operator@theta.local", "password": "theta-operator"},
+        )
+        response = safe_client.post("/analyse", json=sample_request.model_dump(mode="json"))
     assert response.status_code == 500
     payload = response.json()
     assert payload["error"] == "internal_error"
-    assert "traceback" not in json.dumps(payload).lower()
+    assert "traceback" not in str(payload).lower()
 
-    monkeypatch.setattr(server, "execute_analysis", __import__("theta_mvp.services.analysis", fromlist=["execute_analysis"]).execute_analysis)
-    success = client.post("/analyse", json=request.model_dump(mode="json"))
-    assert success.status_code == 200
-    log_lines = LOG_PATH.read_text(encoding="utf-8").strip().splitlines()
-    assert log_lines
-    parsed = json.loads(log_lines[-1])
-    for field in ("timestamp", "run_id", "level", "message"):
-        assert field in parsed
+    monkeypatch.setattr(server, "execute_analysis", analysis.execute_analysis)

@@ -14,7 +14,7 @@ SCENARIO_NAMES = [name for name in EXPECTED.keys() if name != "product_owner_app
 
 
 @pytest.mark.parametrize("scenario_name", SCENARIO_NAMES)
-def test_reference_scenario_regression(isolated_results: Path, scenario_name: str) -> None:
+def test_reference_scenario_regression(isolated_db: str, scenario_name: str) -> None:
     request = load_analysis_request(SCENARIOS_DIR / f"{scenario_name}.yaml")
     execution = execute_analysis(request)
     assert execution.report.recommended_architecture.family == EXPECTED[scenario_name]["expected_rank_1_family"]
@@ -22,7 +22,7 @@ def test_reference_scenario_regression(isolated_results: Path, scenario_name: st
 
 
 @pytest.mark.parametrize("scenario_name", SCENARIO_NAMES)
-def test_reference_scenarios_are_seed_stable(isolated_results: Path, scenario_name: str) -> None:
+def test_reference_scenarios_are_seed_stable(isolated_db: str, scenario_name: str) -> None:
     request = load_analysis_request(SCENARIOS_DIR / f"{scenario_name}.yaml")
     changed_seed = request.model_copy(update={"seed": 73})
     execution = execute_analysis(changed_seed)

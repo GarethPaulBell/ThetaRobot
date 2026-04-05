@@ -1,0 +1,96 @@
+component_costs:
+  linear_axis: 1800
+  rotary_joint: 1200
+  gripper: 350
+  controller_channel: 250
+
+structure_costs:
+  frame_base: 800
+  frame_per_m2: 550
+  gantry_beam_per_m: 700
+  cartesian_arm_mount: 450
+  rod_support_per_mover: 500
+
+integration_costs:
+  controller_base: 1200
+  per_mover: 350
+  per_effector: 120
+  safety_base: 900
+
+controls_integration_costs:
+  base: 1400
+  per_motion_axis: 240
+  per_actuator: 180
+  per_mover: 120
+  per_shared_zone_link: 220
+  shared_zone_supervisor: 950
+
+sensing_instrumentation_costs:
+  base: 500
+  per_actuator: 140
+  per_effector: 160
+  per_shared_zone_link: 130
+  dense_array_monitoring: 320
+
+deployment_labor:
+  engineering_rate_per_hour: 125
+  commissioning_base_hours: 14
+  per_motion_axis_hours: 2.6
+  per_effector_hours: 1.4
+  shared_zone_coordination_hours: 5.5
+  per_m2_hours: 0.9
+  family_calibration_hours:
+    cartesian_multi_arm: 6
+    rod_link_grabber_array: 8
+    gantry_multi_head: 7
+
+control_cabinet_costs:
+  base: 1800
+  per_motion_axis: 180
+  per_effector_bank: 90
+
+installation_costs:
+  base: 1000
+  per_m2: 120
+  per_mover: 180
+  gantry_alignment_per_m: 110
+  cartesian_square_up_per_mover: 130
+  rod_calibration_per_mover: 150
+
+utility_routing_costs:
+  base: 300
+  per_mover: 90
+  per_effector: 35
+
+maintenance_penalties:
+  cartesian_multi_arm: 1.12
+  rod_link_grabber_array: 1.08
+  gantry_multi_head: 1.15
+
+service_access_penalties:
+  cartesian_multi_arm: 1.05
+  rod_link_grabber_array: 1.08
+  gantry_multi_head: 1.1
+
+complexity_weights:
+  mover: 1.0
+  joint: 0.8
+  end_effector: 0.6
+  coordination_link: 0.5
+
+deployment_complexity_weights:
+  controls_architecture: 0.95
+  sensing_instrumentation: 0.8
+  commissioning: 0.9
+  maintenance: 0.85
+  integration: 1.0
+
+footprint_penalty:
+  enabled: true
+  per_m2: 150.0
+
+notes: >
+  Costs remain benchmark-grade abstractions, but deployment realism is now
+  decomposed into explicit mechanical, controls, sensing, commissioning, and
+  operational burden factors instead of relying on a single opaque complexity
+  surrogate.

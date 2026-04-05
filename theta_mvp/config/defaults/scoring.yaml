@@ -1,0 +1,56 @@
+scoring_mode: ranking_tradeoff
+
+primary_objective:
+  name: maximise_ranking_tradeoff_score
+  throughput_target_fruit_per_s: 3.0
+  throughput_weight: 40000.0
+  throughput_deficit_weight: 60000.0
+  capex_weight: 1.0
+  complexity_weight: 1200.0
+  conflict_weight: 9000.0
+  waiting_time_weight: 1500.0
+  utilisation_target: 0.82
+  utilisation_balance_weight: 1200.0
+
+secondary_metrics:
+  - throughput
+  - capex
+  - operational_complexity
+  - conflict_penalty
+  - utilisation_balance
+  - footprint_margin
+
+utility_score:
+  enabled: true
+  formula: "throughput - alpha*capex - beta*complexity - gamma*conflicts"
+  alpha: 0.000001
+  beta: 0.25
+  gamma: 2.0
+
+classification_rules:
+  robust_margin_fraction: 0.05
+  mild_cost_perturbation_fraction: 0.15
+  minimum_seed_agreement_fraction: 0.6
+
+regime_analysis:
+  arrival_rate_sweep_fruit_per_s: [0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0]
+  benchmark_targets:
+    primary_comparative_target_fruit_per_s: 3.0
+    engineering_stretch_target_fruit_per_s: 3.0
+    stress_target_fruit_per_s: 8.0
+  contested_attainment_fraction: 0.55
+  near_target_attainment_fraction: 0.75
+  sensitivity_target_fractions: [0.25, 0.5, 0.75, 1.0]
+  weight_perturbation_fraction: 0.2
+  calibrated_target_source: top10_mean_throughput
+  calibrated_target_multiplier: 1.05
+  contested_deficit_weight_scale: 0.35
+  contested_throughput_weight_scale: 1.1
+  classification:
+    contested_min_attainment_ratio: 0.55
+    contested_max_attainment_ratio: 1.1
+    edge_min_attainment_ratio: 0.3
+  primary_selection:
+    minimum_nontrivial_family_count: 2
+    minimum_feasible_candidates_per_family: 10
+    dominance_threshold: 0.7

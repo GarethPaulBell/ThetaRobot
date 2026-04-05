@@ -1,0 +1,32 @@
+genotype_id: gantry_tall_clearance
+display_name: Gantry Tall Clearance
+family_hint: gantry_multi_head
+source: search
+machine:
+  workspace:
+    type: linear_lane
+    dims:
+      x_m: 1.44
+      y_m: 0.9
+      z_m: 0.62
+    sources:
+      - {x_m: 0.0, y_m: 0.0, z_m: 0.0}
+    destinations:
+      - {x_m: 1.2, y_m: 0.82, z_m: 0.0}
+    obstacles: []
+  actuators:
+    - anchor:
+        type: linear_rail
+        params: {anchor_x_m: 0.72, anchor_y_m: 0.45, head_spacing_m: 0.14, overhang_m: 0.12}
+        traction_mu: 0.73
+      morphology:
+        family: telescoping
+        params: {travel_z_m: 0.62, beam_overhang_m: 0.12}
+        dynamic_limits: {velocity_m_per_s: 2.55, acceleration_m_per_s2: 9.8}
+      end_effector:
+        type: multi_head_vacuum
+        pickup_envelope: {head_count: 4}
+        payload_max: 0.46
+  coordination:
+    mode: independent
+    overlap_graph: []

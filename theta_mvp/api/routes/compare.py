@@ -1,29 +1,28 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
+from fastapi import APIRouter, Depends, HTTPException
 
-from fastapi import APIRouter, HTTPException
-
+from theta_mvp.api.dependencies import get_current_user
 from theta_mvp.api.schemas.comparison_response import CandidateDiff, ComparisonResponse, MetricDelta
 from theta_mvp.api.schemas.executive_report import ExecutiveReport
+from theta_mvp.auth import AuthenticatedUser
 from theta_mvp.audit.run_registry import get_run
 
 router = APIRouter()
 
 
 @router.post("/compare", response_model=ComparisonResponse)
-def compare(run_a: str, run_b: str) -> ComparisonResponse:
+def compare(
+    run_a: str,
+    run_b: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> ComparisonResponse:
     record_a = get_run(run_a)
     record_b = get_run(run_b)
     if record_a is None or record_b is None:
         raise HTTPException(status_code=404, detail="One or both run IDs were not found.")
-    report_a = ExecutiveReport.model_validate(
-        json.loads(Path(record_a.report_path).read_text(encoding="utf-8"))
-    )
-    report_b = ExecutiveReport.model_validate(
-        json.loads(Path(record_b.report_path).read_text(encoding="utf-8"))
-    )
+    report_a = ExecutiveReport.model_validate(record_a.report_payload)
+    report_b = ExecutiveReport.model_validate(record_b.report_payload)
     diffs = _candidate_diffs(report_a, report_b)
     rank_order_a = [item.genotype_id for item in report_a.viable_candidates]
     rank_order_b = [item.genotype_id for item in report_b.viable_candidates]
