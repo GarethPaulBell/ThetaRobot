@@ -27,3 +27,15 @@ build/
 dist/
 *.egg-info/
 
+
+# Wheels and large binaries
+*.whl
+
+# Databases
+*.db
+*.sqlite3
+
+# Test caches
+.pytest_cache/
+.coverage
+coverage.xml

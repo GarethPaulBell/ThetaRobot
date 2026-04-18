@@ -18,6 +18,13 @@ Neutral benchmark framework for testing whether Theta can rank machine architect
 - `results/runs/`: run artifacts
 - `results/reports/`: summarized reports and auditor-ready packets
 
+## Documentation
+
+- [Genotype Authoring](docs/genotype_authoring.md): YAML schema and configuration guide for constructing new machine architectures.
+- [Kinodynamics Reference](docs/kinodynamics_reference.md): Mathematical models and cost-function equations (Swept Volumes, Manifolds, Traction Cone).
+- [Architecture & Data Flow](docs/architecture_flow.md): Core runtime types, solver pipelines, and multi-agent coordination system.
+- [Visualization Guide](docs/visualization_guide.md): How to export deterministic traces and inspect 4D spatiotemporal occupancy using external tools.
+
 ## Canonical input split
 
 - `benchmark/proof_point.yaml`: manifest and benchmark contract

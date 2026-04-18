@@ -5,6 +5,11 @@ Summary: Neutral architecture-ranking benchmark for automated pick-and-place sys
 Requires-Python: >=3.11
 Description-Content-Type: text/markdown
 Requires-Dist: PyYAML>=6.0
+Requires-Dist: urdfpy>=0.0.22
+Provides-Extra: sim
+Requires-Dist: genesis-world==0.4.5; extra == "sim"
+Provides-Extra: all
+Requires-Dist: theta-benchmark[dev,gui,sim]; extra == "all"
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0; extra == "dev"
 Requires-Dist: pytest-cov>=5.0; extra == "dev"
