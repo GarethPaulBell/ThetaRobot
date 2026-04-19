@@ -23,19 +23,133 @@ class AnchorState:
     control_latency_s: float = 0.0
 
 
+@dataclass(frozen=True)
+class ActuatorMorphology:
+    family: str
+    spine_length_m: float
+    base_radius_m: float
+    tip_radius_m: float
+    link_lengths_m: tuple[float, ...] = tuple()
+    dynamic_limits: dict[str, Any] = field(default_factory=dict)
+    mass_kg: float = 1.0
 
 
+@dataclass(frozen=True)
+class ActuatorState:
+    q: tuple[float, ...] = tuple()
+    anchor: AnchorState = field(default_factory=AnchorState)
+    twist_rad: float = 0.0
+    rib_scale: float = 1.0
+    timestamp_s: float = 0.0
 
 
+@dataclass(frozen=True)
+class SweepSection:
+    center: Vector3
+    tangent: Vector3
+    normal: Vector3
+    binormal: Vector3
+    half_width_m: float
+    half_height_m: float
 
 
+@dataclass(frozen=True)
+class SweptVolume:
+    sections: tuple[SweepSection, ...]
+    reference_radius_m: float
+    name: str = "swept_volume"
+
+    @property
+    def centroid(self) -> Vector3:
+        if not self.sections:
+            return (0.0, 0.0, 0.0)
+        count = float(len(self.sections))
+        return tuple(
+            sum(section.center[idx] for section in self.sections) / count
+            for idx in range(3)
+        )
+
+    def bounding_box(self) -> tuple[Vector3, Vector3]:
+        if not self.sections:
+            zero = (0.0, 0.0, 0.0)
+            return (zero, zero)
+        mins = [float("inf"), float("inf"), float("inf")]
+        maxs = [float("-inf"), float("-inf"), float("-inf")]
+        for section in self.sections:
+            radius = max(section.half_width_m, section.half_height_m)
+            for idx in range(3):
+                mins[idx] = min(mins[idx], section.center[idx] - radius)
+                maxs[idx] = max(maxs[idx], section.center[idx] + radius)
+        return (
+            tuple(round(value, 6) for value in mins),
+            tuple(round(value, 6) for value in maxs),
+        )
+
+    def support_radius(self, direction: Vector3) -> float:
+        unit = _unit(direction)
+        if _norm(unit) == 0.0:
+            return 0.0
+        centroid = self.centroid
+        support = 0.0
+        for section in self.sections:
+            local = _sub(section.center, centroid)
+            radius = max(section.half_width_m, section.half_height_m)
+            axis_term = max(0.0, _dot(unit, local))
+            support = max(support, axis_term + radius)
+        return round(support, 6)
+
+    def translated(self, offset: Vector3) -> "SweptVolume":
+        return SweptVolume(
+            sections=tuple(
+                SweepSection(
+                    center=_add(section.center, offset),
+                    tangent=section.tangent,
+                    normal=section.normal,
+                    binormal=section.binormal,
+                    half_width_m=section.half_width_m,
+                    half_height_m=section.half_height_m,
+                )
+                for section in self.sections
+            ),
+            reference_radius_m=self.reference_radius_m,
+            name=self.name,
+        )
 
 
+@dataclass(frozen=True)
+class BufferedVolume:
+    base_volume: SweptVolume
+    velocity: Vector3
+    direction: Vector3
+    braking_distance_m: float
+    latency_distance_m: float
+    forward_extension_m: float
+    name: str = "buffered_volume"
 
+    @property
+    def centroid(self) -> Vector3:
+        return self.base_volume.centroid
 
+    def bounding_box(self) -> tuple[Vector3, Vector3]:
+        base_min, base_max = self.base_volume.bounding_box()
+        forward_offset = _scale(self.direction, self.forward_extension_m)
+        return (
+            tuple(
+                round(min(base_min[idx], base_min[idx] + forward_offset[idx]), 6)
+                for idx in range(3)
+            ),
+            tuple(
+                round(max(base_max[idx], base_max[idx] + forward_offset[idx]), 6)
+                for idx in range(3)
+            ),
+        )
 
-
-
+    def support_radius(self, direction: Vector3) -> float:
+        unit = _unit(direction)
+        if _norm(unit) == 0.0:
+            return 0.0
+        axial_gain = max(0.0, _dot(unit, self.direction)) * self.forward_extension_m
+        return round(self.base_volume.support_radius(unit) + axial_gain, 6)
 
 
 @dataclass(frozen=True)
@@ -66,10 +180,65 @@ def spherical_volume(center: Vector3, radius_m: float, *, name: str = "sphere") 
     )
 
 
+def generate_swept_volume(
+    morphology: ActuatorMorphology,
+    state: ActuatorState,
+    *,
+    sample_count: int = 17,
+) -> SweptVolume:
+    family = str(morphology.family)
+    if family == "rigid_serial":
+        sections = _serial_sections(morphology, state)
+    elif family == "spine_sweep":
+        sections = _spine_sections(morphology, state, sample_count)
+    elif family == "telescoping":
+        sections = _telescoping_sections(morphology, state, sample_count)
+    else:
+        raise ValueError(f"Unsupported morphology family: {family}")
+    radius = max(
+        0.0,
+        max(
+            max(section.half_width_m, section.half_height_m)
+            for section in sections
+        ),
+    )
+    return SweptVolume(
+        sections=tuple(sections),
+        reference_radius_m=round(radius, 6),
+        name=f"{family}_sweep",
+    )
 
 
-
-
+def generate_spatiotemporal_buffer(
+    volume: SweptVolume,
+    *,
+    velocity: Vector3,
+    max_deceleration_m_per_s2: float,
+    control_latency_s: float,
+) -> BufferedVolume:
+    speed = _norm(velocity)
+    if speed <= 1e-12 or max_deceleration_m_per_s2 <= 0.0:
+        return BufferedVolume(
+            base_volume=volume,
+            velocity=velocity,
+            direction=(0.0, 0.0, 0.0),
+            braking_distance_m=0.0,
+            latency_distance_m=0.0,
+            forward_extension_m=0.0,
+            name=f"{volume.name}_buffer",
+        )
+    direction = _unit(velocity)
+    braking_distance = (speed * speed) / (2.0 * max_deceleration_m_per_s2)
+    latency_distance = speed * max(0.0, float(control_latency_s))
+    return BufferedVolume(
+        base_volume=volume,
+        velocity=velocity,
+        direction=direction,
+        braking_distance_m=round(braking_distance, 6),
+        latency_distance_m=round(latency_distance, 6),
+        forward_extension_m=round(braking_distance + latency_distance, 6),
+        name=f"{volume.name}_buffer",
+    )
 
 
 def enforce_traction_limit(
@@ -223,22 +392,192 @@ def enforce_manipulability_threshold(
     return value
 
 
+def _serial_sections(
+    morphology: ActuatorMorphology,
+    state: ActuatorState,
+) -> list[SweepSection]:
+    link_lengths = morphology.link_lengths_m or (morphology.spine_length_m,)
+    joint_angles = state.q or tuple(0.0 for _ in link_lengths)
+    if len(link_lengths) != len(joint_angles):
+        raise ValueError("rigid_serial morphology requires one joint angle per link")
+    joints: list[Vector3] = [tuple(float(value) for value in state.anchor.position)]
+    angle_sum = 0.0
+    position = tuple(float(value) for value in state.anchor.position)
+    for length, angle in zip(link_lengths, joint_angles, strict=False):
+        angle_sum += float(angle)
+        offset = (float(length) * math.cos(angle_sum), float(length) * math.sin(angle_sum), 0.0)
+        position = _add(position, offset)
+        joints.append(position)
+    sections: list[SweepSection] = []
+    total_length = max(1e-9, sum(float(length) for length in link_lengths))
+    traversed = 0.0
+    for idx in range(1, len(joints)):
+        start = joints[idx - 1]
+        end = joints[idx]
+        center = _scale(_add(start, end), 0.5)
+        tangent = _unit(_sub(end, start))
+        traversed += float(link_lengths[idx - 1])
+        radius = _interpolate_radius(
+            morphology.base_radius_m,
+            morphology.tip_radius_m,
+            traversed / total_length,
+        ) * max(0.2, state.rib_scale)
+        normal, binormal = _orthonormal_frame(tangent, state.twist_rad)
+        sections.append(
+            SweepSection(
+                center=center,
+                tangent=tangent,
+                normal=normal,
+                binormal=binormal,
+                half_width_m=radius,
+                half_height_m=radius,
+            )
+        )
+    if sections:
+        first = sections[0]
+        last = sections[-1]
+        sections.insert(
+            0,
+            SweepSection(
+                center=joints[0],
+                tangent=first.tangent,
+                normal=first.normal,
+                binormal=first.binormal,
+                half_width_m=first.half_width_m,
+                half_height_m=first.half_height_m,
+            ),
+        )
+        sections.append(
+            SweepSection(
+                center=joints[-1],
+                tangent=last.tangent,
+                normal=last.normal,
+                binormal=last.binormal,
+                half_width_m=last.half_width_m,
+                half_height_m=last.half_height_m,
+            )
+        )
+    return sections
 
 
+def _spine_sections(
+    morphology: ActuatorMorphology,
+    state: ActuatorState,
+    sample_count: int,
+) -> list[SweepSection]:
+    extension = _clamp(state.q[0] if state.q else 1.0, 0.0, 1.0)
+    curvature = float(state.q[1]) if len(state.q) > 1 else 0.0
+    length = max(1e-9, morphology.spine_length_m * extension)
+    points: list[Vector3] = []
+    for idx in range(max(2, sample_count)):
+        s = idx / max(1, sample_count - 1)
+        if abs(curvature) <= 1e-9:
+            local = (length * s, 0.0, 0.0)
+        else:
+            total_angle = curvature * length
+            radius = 1.0 / curvature
+            angle = total_angle * s
+            local = (radius * math.sin(angle), radius * (1.0 - math.cos(angle)), 0.0)
+        points.append(_add(state.anchor.position, local))
+    return _sections_from_polyline(points, morphology, state)
 
 
+def _telescoping_sections(
+    morphology: ActuatorMorphology,
+    state: ActuatorState,
+    sample_count: int,
+) -> list[SweepSection]:
+    extension = _clamp(state.q[0] if state.q else 1.0, 0.0, 1.0)
+    length = max(1e-9, morphology.spine_length_m * extension)
+    points = [
+        _add(state.anchor.position, (length * idx / max(1, sample_count - 1), 0.0, 0.0))
+        for idx in range(max(2, sample_count))
+    ]
+    return _sections_from_polyline(points, morphology, state)
 
 
+def _sections_from_polyline(
+    points: list[Vector3],
+    morphology: ActuatorMorphology,
+    state: ActuatorState,
+) -> list[SweepSection]:
+    sections: list[SweepSection] = []
+    path_length = 0.0
+    for idx in range(1, len(points)):
+        path_length += _norm(_sub(points[idx], points[idx - 1]))
+    traversed = 0.0
+    for idx in range(1, len(points)):
+        start = points[idx - 1]
+        end = points[idx]
+        segment = _sub(end, start)
+        segment_length = _norm(segment)
+        if segment_length <= 1e-9:
+            continue
+        traversed += segment_length
+        tangent = _unit(segment)
+        center = _scale(_add(start, end), 0.5)
+        radius = _interpolate_radius(
+            morphology.base_radius_m,
+            morphology.tip_radius_m,
+            traversed / max(1e-9, path_length),
+        ) * max(0.2, state.rib_scale)
+        normal, binormal = _orthonormal_frame(tangent, state.twist_rad)
+        sections.append(
+            SweepSection(
+                center=center,
+                tangent=tangent,
+                normal=normal,
+                binormal=binormal,
+                half_width_m=radius,
+                half_height_m=radius,
+            )
+        )
+    if sections:
+        first = sections[0]
+        last = sections[-1]
+        sections.insert(
+            0,
+            SweepSection(
+                center=points[0],
+                tangent=first.tangent,
+                normal=first.normal,
+                binormal=first.binormal,
+                half_width_m=first.half_width_m,
+                half_height_m=first.half_height_m,
+            ),
+        )
+        sections.append(
+            SweepSection(
+                center=points[-1],
+                tangent=last.tangent,
+                normal=last.normal,
+                binormal=last.binormal,
+                half_width_m=last.half_width_m,
+                half_height_m=last.half_height_m,
+            )
+        )
+    return sections
 
 
+def _interpolate_radius(base_radius_m: float, tip_radius_m: float, fraction: float) -> float:
+    t = _clamp(fraction, 0.0, 1.0)
+    return (1.0 - t) * float(base_radius_m) + t * float(tip_radius_m)
 
 
-
-
-
-
-
-
+def _orthonormal_frame(tangent: Vector3, twist_rad: float) -> tuple[Vector3, Vector3]:
+    axis = _unit(tangent)
+    reference = (0.0, 0.0, 1.0) if abs(axis[2]) < 0.95 else (0.0, 1.0, 0.0)
+    normal = _unit(_cross(reference, axis))
+    if _norm(normal) == 0.0:
+        normal = (0.0, 1.0, 0.0)
+    binormal = _unit(_cross(axis, normal))
+    if abs(float(twist_rad)) <= 1e-12:
+        return (normal, binormal)
+    cos_t = math.cos(float(twist_rad))
+    sin_t = math.sin(float(twist_rad))
+    twisted_normal = _add(_scale(normal, cos_t), _scale(binormal, sin_t))
+    twisted_binormal = _add(_scale(binormal, cos_t), _scale(normal, -sin_t))
+    return (_unit(twisted_normal), _unit(twisted_binormal))
 
 
 def _add(a: Vector3, b: Vector3) -> Vector3:
